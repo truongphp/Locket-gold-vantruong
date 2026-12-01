@@ -801,7 +801,8 @@
     }
     .flex-canvas-wrap {
       width: 100%;
-      max-width: 360px;
+      max-width: 332px;
+      flex-shrink: 0;
       margin: 0 auto;
       aspect-ratio: 1;
       border-radius: 26px;
@@ -4369,16 +4370,14 @@
     function loadFlexCorsImage(rawUrl) {
       if (!rawUrl) return Promise.resolve(null);
       if (state.flexImgCache[rawUrl] !== undefined) return Promise.resolve(state.flexImgCache[rawUrl]);
-      const tryUrls = [rawUrl];
-      if (rawUrl.includes("cdn.locketcamera.com")) {
-        tryUrls.push(rawUrl.replace("https://cdn.locketcamera.com", "https://firebasestorage.googleapis.com"));
-      }
+      const proxyUrl = `${WORKER_URL}/img-proxy?url=${encodeURIComponent(rawUrl)}`;
+      const tryUrls = [proxyUrl, rawUrl];
       return (async () => {
         for (const u of tryUrls) {
           const loaded = await new Promise((resolve) => {
             const img = new Image();
             img.crossOrigin = "anonymous";
-            const t = setTimeout(() => resolve(null), 4000);
+            const t = setTimeout(() => resolve(null), 5000);
             img.onload = () => { clearTimeout(t); resolve(img); };
             img.onerror = () => { clearTimeout(t); resolve(null); };
             img.src = u;
@@ -4388,6 +4387,63 @@
         state.flexImgCache[rawUrl] = null;
         return null;
       })();
+    }
+
+    function drawCrispEmoji(ctx, emoji, cx, cy, sizePx, angleDeg = 0, alpha = 1) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      if (angleDeg) ctx.rotate((angleDeg * Math.PI) / 180);
+      const s = sizePx / 64;
+      ctx.scale(s, s);
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = "transparent";
+      ctx.fillStyle = "#000000";
+      ctx.font = '64px "Apple Color Emoji", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(emoji, 0, 2);
+      ctx.restore();
+    }
+
+    function drawCuteCloudMascot(ctx, cx, cy, scale = 1) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.shadowColor = "rgba(255, 230, 120, 0.35)";
+      ctx.shadowBlur = 24;
+
+      // Fluffy cloud body
+      ctx.fillStyle = "#FFFDF9";
+      ctx.beginPath();
+      ctx.arc(0, -18, 42, 0, Math.PI * 2);
+      ctx.arc(-38, -2, 32, 0, Math.PI * 2);
+      ctx.arc(38, -2, 32, 0, Math.PI * 2);
+      ctx.arc(-22, 18, 28, 0, Math.PI * 2);
+      ctx.arc(22, 18, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Cute winking eyes + rosy cheeks
+      ctx.fillStyle = "#292524";
+      ctx.beginPath();
+      ctx.arc(-16, -6, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#292524";
+      ctx.beginPath();
+      ctx.arc(16, -5, 6, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(251, 113, 133, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(-25, 4, 7, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(25, 4, 7, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      drawCrispEmoji(ctx, "💛", cx, cy + 20 * scale, 42 * scale, 0, 1);
     }
 
     function roundRectPath(ctx, x, y, w, h, r) {
@@ -4409,14 +4465,12 @@
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
 
-      // 1. Soft outer glow
       ctx.shadowColor = pal.numGlow;
       ctx.shadowBlur = Math.round(fontSize * 0.22);
       ctx.fillStyle = pal.numExtrude;
       ctx.fillText(text, cx, cy + fontSize * 0.05);
       ctx.shadowBlur = 0;
 
-      // 2. Smooth 3D extrusion stack
       const depth = Math.max(8, Math.round(fontSize * 0.065));
       ctx.strokeStyle = pal.numExtrude;
       ctx.lineWidth = fontSize * 0.12;
@@ -4424,12 +4478,10 @@
         ctx.strokeText(text, cx, cy + i * 1.4);
       }
 
-      // 3. Thick puffy sticker border
       ctx.lineWidth = fontSize * 0.11;
       ctx.strokeStyle = pal.numStroke;
       ctx.strokeText(text, cx, cy);
 
-      // 4. Vibrant glossy gradient fill
       const g = ctx.createLinearGradient(cx, cy - fontSize * 0.5, cx, cy + fontSize * 0.5);
       g.addColorStop(0, pal.numTop);
       g.addColorStop(0.48, pal.numMid);
@@ -4437,7 +4489,6 @@
       ctx.fillStyle = g;
       ctx.fillText(text, cx, cy);
 
-      // 5. Specular top sheen highlight
       ctx.save();
       ctx.beginPath();
       ctx.rect(cx - fontSize * 2.2, cy - fontSize * 0.55, fontSize * 4.4, fontSize * 0.46);
@@ -4457,20 +4508,17 @@
       ctx.translate(cx, cy);
       ctx.rotate((angleDeg * Math.PI) / 180);
 
-      // Drop shadow
       ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
       ctx.shadowBlur = 24;
       ctx.shadowOffsetX = 0;
       ctx.shadowOffsetY = 12;
 
-      // White polaroid frame
       ctx.fillStyle = "#FFFFFF";
       roundRectPath(ctx, -w / 2, -h / 2, w, h, 22);
       ctx.fill();
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
 
-      // Inner photo area
       const pad = Math.round(w * 0.068);
       const botPad = Math.round(h * 0.18);
       const iw = w - pad * 2;
@@ -4492,10 +4540,7 @@
         fg.addColorStop(1, "#FDE68A");
         ctx.fillStyle = fg;
         ctx.fillRect(ix, iy, iw, ih);
-        ctx.font = `${Math.round(iw * 0.42)}px "Apple Color Emoji", sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(fallbackEmoji || "📸", ix + iw / 2, iy + ih / 2);
+        drawCrispEmoji(ctx, fallbackEmoji || "📸", ix + iw / 2, iy + ih / 2, Math.round(iw * 0.42), 0, 1);
       }
       ctx.restore();
       ctx.restore();
@@ -4528,14 +4573,12 @@
       ctx.shadowBlur = 28;
       ctx.shadowOffsetY = 12;
 
-      // White card body
       ctx.fillStyle = "#FFFDF9";
       roundRectPath(ctx, -w / 2, -h / 2, w, h, 30);
       ctx.fill();
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
 
-      // Red top header
       ctx.save();
       roundRectPath(ctx, -w / 2, -h / 2, w, h, 30);
       ctx.clip();
@@ -4546,22 +4589,17 @@
       ctx.fillRect(-w / 2, -h / 2, w, 58);
       ctx.restore();
 
-      // Calendar rings
       ctx.fillStyle = "#E5E7EB";
       roundRectPath(ctx, -w * 0.25 - 10, -h / 2 - 12, 20, 32, 10);
       ctx.fill();
       roundRectPath(ctx, w * 0.25 - 10, -h / 2 - 12, 20, 32, 10);
       ctx.fill();
 
-      // Grid of ✅ and 🔥
       const cols = 5, rows = 3;
       const cellW = (w - 48) / cols;
       const cellH = (h - 76) / rows;
       const startX = -w / 2 + 24 + cellW / 2;
       const startY = -h / 2 + 68 + cellH / 2;
-      ctx.font = '32px "Apple Color Emoji", sans-serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
       const totalCells = cols * rows;
       const activeStreak = Math.min(totalCells, Math.max(1, streakCount || 1));
       for (let r = 0; r < rows; r++) {
@@ -4570,9 +4608,9 @@
           const px = startX + c * cellW;
           const py = startY + r * cellH;
           if (idx === totalCells - 3) {
-            ctx.fillText("🔥", px, py);
+            drawCrispEmoji(ctx, "🔥", px, py, 34);
           } else if (idx >= totalCells - activeStreak - 1) {
-            ctx.fillText("✅", px, py);
+            drawCrispEmoji(ctx, "✅", px, py, 32);
           } else {
             ctx.fillStyle = "#FED7AA";
             ctx.beginPath();
@@ -4596,10 +4634,9 @@
       const streakCount = state.calStreak || 0;
       const displayName = state.session?.displayName || "Bạn";
 
-      // Pick 5 shuffled photos from calMoments
       const pool = state.calMoments.map((m) => replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || "")).filter(Boolean);
       const pickedUrls = [];
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 4; i++) {
         if (pool.length) pickedUrls.push(pool[(state.flexPhotoOffset + i * 3) % pool.length]);
         else pickedUrls.push("");
       }
@@ -4613,14 +4650,12 @@
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, size, size);
 
-        // Soft bokeh glow
         const aura = ctx.createRadialGradient(540, 460, 40, 540, 460, 380);
         aura.addColorStop(0, pal.numGlow);
         aura.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = aura;
         ctx.fillRect(0, 0, size, size);
 
-        // 4 Polaroids framing the center
         drawPolaroidThumb(ctx, imgs[0], 175, 290, 230, 265, -13, "✨");
         drawPolaroidThumb(ctx, imgs[1], 905, 315, 230, 265, 12, "📸");
         drawPolaroidThumb(ctx, imgs[2], 185, 815, 245, 280, 9, "💛");
@@ -4628,12 +4663,10 @@
 
         drawUserTopPill(ctx, displayName, 540, 102, true);
 
-        // Giant puffy 3D number
         const numStr = String(totalCount);
         const fSize = numStr.length >= 4 ? 225 : 275;
         drawPuffy3DNumber(ctx, numStr, 540, 445, fSize, pal);
 
-        // Subtitle
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -4645,21 +4678,16 @@
         ctx.shadowColor = pal.numGlow;
         ctx.shadowBlur = 24;
         ctx.fillStyle = pal.numMid;
-        ctx.fillText("Locket 💛", 540, 710);
+        ctx.fillText("Locket", 500, 710);
         ctx.restore();
+        drawCrispEmoji(ctx, "💛", 672, 708, 70, 8, 1);
 
-        // Native Apple 3D Emoji stickers
-        ctx.save();
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = '106px "Apple Color Emoji", sans-serif';
-        ctx.translate(820, 185); ctx.rotate(0.18); ctx.fillText("📸", 0, 0); ctx.rotate(-0.18); ctx.translate(-820, -185);
-        ctx.font = '56px "Apple Color Emoji", sans-serif';
-        ctx.fillText("✨", 265, 165);
-        ctx.fillText("✨", 875, 555);
-        ctx.font = '112px "Apple Color Emoji", sans-serif';
-        ctx.fillText("🥳", 540, 905);
-        ctx.restore();
+        // Stickers: Camera, Sparkles, Cute Cloud Mascot
+        drawCrispEmoji(ctx, "📸", 810, 175, 104, 14, 1);
+        drawCrispEmoji(ctx, "✨", 255, 145, 58, -10, 0.95);
+        drawCrispEmoji(ctx, "✨", 885, 555, 56, 12, 0.95);
+        drawCrispEmoji(ctx, "✨", 190, 565, 48, -8, 0.85);
+        drawCuteCloudMascot(ctx, 540, 915, 1.15);
 
       } else if (cardIdx === 1) {
         // === CARD 2: CHUỖI NGÀY ===
@@ -4670,7 +4698,6 @@
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, size, size);
 
-        // Warm glowing ember aura behind number
         const ember = ctx.createRadialGradient(540, 420, 30, 540, 420, 340);
         ember.addColorStop(0, "rgba(255, 159, 28, 0.55)");
         ember.addColorStop(0.55, "rgba(239, 68, 68, 0.22)");
@@ -4678,7 +4705,6 @@
         ctx.fillStyle = ember;
         ctx.fillRect(0, 0, size, size);
 
-        // 4 Polaroids on sides
         drawPolaroidThumb(ctx, imgs[0], 165, 340, 215, 250, -11, "🔥");
         drawPolaroidThumb(ctx, imgs[1], 915, 340, 215, 250, 11, "📸");
         drawPolaroidThumb(ctx, imgs[2], 165, 815, 225, 260, 8, "💛");
@@ -4696,17 +4722,9 @@
         ctx.fillText("Chuỗi ngày giữ lửa", 540, 178);
         ctx.restore();
 
-        // Big Apple 3D Flame backdrop + Crown on top-right
-        ctx.save();
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = '250px "Apple Color Emoji", sans-serif';
-        ctx.globalAlpha = 0.34;
-        ctx.fillText("🔥", 540, 370);
-        ctx.globalAlpha = 1;
-        ctx.restore();
+        // Crisp glowing Apple 3D Flame behind number + Crown on top-right
+        drawCrispEmoji(ctx, "🔥", 540, 375, 240, 0, 0.42);
 
-        // Giant puffy 3D streak number
         const streakPal = {
           numTop: "#FFF3BF", numMid: "#FF922B", numBot: "#E8590C",
           numExtrude: "#7C2D12", numStroke: "#FFF7ED", numGlow: "rgba(255, 146, 43, 0.70)"
@@ -4714,15 +4732,7 @@
         const stStr = String(streakCount);
         drawPuffy3DNumber(ctx, stStr, 540, 395, stStr.length >= 3 ? 215 : 260, streakPal);
 
-        // Playful tilted 👑 on top-right of number
-        ctx.save();
-        ctx.translate(645, 265);
-        ctx.rotate(0.24);
-        ctx.font = '96px "Apple Color Emoji", sans-serif';
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("👑", 0, 0);
-        ctx.restore();
+        drawCrispEmoji(ctx, "👑", 645, 265, 92, 16, 1);
 
         // Glossy Ribbon Pill
         ctx.save();
@@ -4741,23 +4751,16 @@
         ctx.fillStyle = "#FFFBEB";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("ngày liên tục  🔥", 540, 596);
+        ctx.fillText("ngày liên tục", 518, 596);
         ctx.restore();
+        drawCrispEmoji(ctx, "🔥", 662, 595, 40, 0, 1);
 
-        // Cute Mini Calendar Widget at bottom center
         drawMiniCalendarWidget(ctx, 540, 840, 355, 275, streakCount);
 
-        // Cute flanking emojis
-        ctx.save();
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = '96px "Apple Color Emoji", sans-serif';
-        ctx.fillText("📸", 300, 920);
-        ctx.fillText("🔥", 785, 920);
-        ctx.font = '50px "Apple Color Emoji", sans-serif';
-        ctx.fillText("✨", 295, 640);
-        ctx.fillText("✨", 790, 640);
-        ctx.restore();
+        drawCrispEmoji(ctx, "📸", 295, 915, 90, -10, 1);
+        drawCrispEmoji(ctx, "🔥", 785, 915, 90, 10, 1);
+        drawCrispEmoji(ctx, "✨", 290, 620, 52, 0, 0.95);
+        drawCrispEmoji(ctx, "✨", 790, 620, 52, 0, 0.95);
 
       } else {
         // === CARD 3: THẺ TỔNG HỢP ===
@@ -4767,30 +4770,26 @@
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, size, size);
 
-        // Soft organic radial glow aura (no jagged polygon flames!)
-        const aura1 = ctx.createRadialGradient(540, 580, 40, 540, 580, 480);
+        // Soft organic radial glow aura
+        const aura1 = ctx.createRadialGradient(540, 560, 40, 540, 560, 480);
         aura1.addColorStop(0, pal.c3Aura);
         aura1.addColorStop(1, "rgba(255,255,255,0)");
         ctx.fillStyle = aura1;
         ctx.fillRect(0, 0, size, size);
 
-        // Top glowing heart
-        ctx.save();
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.shadowColor = pal.numGlow;
-        ctx.shadowBlur = 32;
-        ctx.font = '145px "Apple Color Emoji", sans-serif';
-        ctx.fillText("💛", 540, 155);
-        ctx.restore();
+        // Soft glow behind heart (no blur on emoji itself!)
+        const heartGlow = ctx.createRadialGradient(540, 150, 10, 540, 150, 110);
+        heartGlow.addColorStop(0, pal.numGlow);
+        heartGlow.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = heartGlow;
+        ctx.fillRect(420, 30, 240, 240);
+        drawCrispEmoji(ctx, "💛", 540, 150, 136, 0, 1);
 
-        // Puffy user name
-        drawPuffy3DNumber(ctx, displayName, 540, 295, displayName.length > 14 ? 72 : 90, {
+        drawPuffy3DNumber(ctx, displayName, 540, 290, displayName.length > 14 ? 70 : 88, {
           numTop: pal.numMid, numMid: pal.numBot, numBot: pal.c3PillBorder,
           numExtrude: pal.c3Text, numStroke: "#FFFFFF", numGlow: "rgba(0,0,0,0.12)"
         });
 
-        // 3 Clean Stat Pills
         const joinRaw = state.flexJoinDate || "2024-01-01";
         const jp = joinRaw.split("-");
         const joinDisplay = jp.length === 3 ? `${jp[2]}/${jp[1]}/${jp[0]}` : joinRaw;
@@ -4803,7 +4802,7 @@
         rows.forEach((row, idx) => {
           const pw = 740, ph = 150;
           const px = 540 - pw / 2;
-          const py = 405 + idx * 178;
+          const py = 400 + idx * 178;
 
           ctx.save();
           ctx.shadowColor = "rgba(0, 0, 0, 0.10)";
@@ -4818,14 +4817,9 @@
           ctx.shadowOffsetY = 0;
           ctx.stroke();
 
-          // Left emoji
-          ctx.font = '76px "Apple Color Emoji", sans-serif';
+          ctx.fillStyle = pal.c3Text;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(row.icon, px + 102, py + ph / 2 + 2);
-
-          // Right stats
-          ctx.fillStyle = pal.c3Text;
           ctx.font = `900 ${idx === 2 ? 48 : 58}px ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif`;
           ctx.fillText(row.big, 540 + 36, py + 56);
 
@@ -4833,20 +4827,21 @@
           ctx.globalAlpha = 0.78;
           ctx.fillText(row.sub, 540 + 36, py + 108);
           ctx.restore();
+
+          drawCrispEmoji(ctx, row.icon, px + 102, py + ph / 2, 74, 0, 1);
         });
 
-        // Floating sparkles
+        drawCrispEmoji(ctx, "✨", 150, 200, 60, -10, 1);
+        drawCrispEmoji(ctx, "✨", 930, 200, 60, 10, 1);
+        drawCrispEmoji(ctx, "✨", 130, 880, 56, 0, 1);
+        drawCrispEmoji(ctx, "🔥", 940, 860, 74, 10, 1);
+
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.font = '58px "Apple Color Emoji", sans-serif';
-        ctx.fillText("✨", 150, 210);
-        ctx.fillText("✨", 930, 210);
-        ctx.fillText("✨", 130, 880);
-        ctx.fillText("🔥", 940, 860);
         ctx.font = '700 24px ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.fillStyle = pal.c3Text;
-        ctx.globalAlpha = 0.52;
+        ctx.globalAlpha = 0.55;
         ctx.fillText("Locket Gold • Share Edition", 540, 1005);
         ctx.restore();
       }
