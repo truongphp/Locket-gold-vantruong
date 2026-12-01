@@ -147,27 +147,44 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Camera Stage (Exact Locket Video Proportions) */
+    /* Camera Stage (Centered like native Locket iOS + 3D depth) */
     .cam-stage {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       flex: 1;
-      gap: 10px;
+      gap: 18px;
       width: 100%;
-      padding-top: 6px;
+      padding-top: 14px;
     }
     .cam-box {
       position: relative;
-      width: min(92vw, 392px, 49dvh);
-      height: min(92vw, 392px, 49dvh);
+      width: min(90vw, 378px, 46dvh);
+      height: min(90vw, 378px, 46dvh);
       border-radius: 44px;
       overflow: hidden;
       background: #141311;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+      border: 1.5px solid var(--theme-border, rgba(255, 255, 255, 0.18));
+      box-shadow: 0 26px 62px rgba(0, 0, 0, 0.78), 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 1.5px 0 rgba(255, 255, 255, 0.24);
       flex-shrink: 0;
+      z-index: 3;
+    }
+    .theme-stickers-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+    .theme-sticker {
+      position: absolute;
+      font-size: 26px;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45));
+      opacity: 0.88;
+      user-select: none;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
     #camVideo {
       position: absolute;
@@ -1242,6 +1259,105 @@
       color: var(--gold);
     }
 
+
+    /* 3D Depth & Elevation + Theme Grids + Clean Caption Grids */
+    body {
+      background: var(--theme-bg, #0b0b0c) !important;
+      transition: background 0.35s ease;
+    }
+    .glass-pill, .glass-circle, .side-cam-btn, .send-circle-btn, .caption-pill-overlay, .history-shortcut, .ai-wash-pill {
+      box-shadow: 0 10px 26px rgba(0,0,0,0.52), 0 3px 8px rgba(0,0,0,0.34), inset 0 1.5px 0 rgba(255,255,255,0.26) !important;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease !important;
+    }
+    .glass-pill:active, .glass-circle:active, .side-cam-btn:active, .send-circle-btn:active, .preset-pill:active, .cap-mode-card:active {
+      transform: scale(0.93) !important;
+    }
+    .shutter-btn {
+      border-color: var(--gold) !important;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.65), 0 0 24px rgba(255, 214, 10, 0.18), inset 0 2px 4px rgba(255,255,255,0.3) !important;
+    }
+    .shutter-inner {
+      box-shadow: inset 0 -3px 6px rgba(0,0,0,0.16), 0 2px 6px rgba(0,0,0,0.25);
+    }
+    .cap-modes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .cap-mode-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 11px 6px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.07);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.18);
+    }
+    .cap-mode-card.active {
+      border-color: var(--gold);
+      background: rgba(255,214,10,0.18);
+      color: var(--gold);
+    }
+    .cap-mode-ico { font-size: 18px; line-height: 1; }
+    .cap-dynamic-panel {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 16px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.15);
+    }
+    .cap-dynamic-panel.open { display: flex; }
+    .cap-list-1col {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .cap-list-1col .preset-pill {
+      width: 100%;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border-radius: 14px;
+      font-size: 13px;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.22);
+    }
+    .theme-grid-2col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .theme-card-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.15);
+    }
+    .theme-card-btn.active {
+      border-color: var(--gold);
+      background: rgba(255,214,10,0.14);
+    }
+
   </style>
 </head>
 <body>
@@ -1287,6 +1403,7 @@
       <!-- PANEL 1: CAMERA & SEND -->
       <div id="panelCam" class="view-panel active">
         <div id="camStage" class="cam-stage">
+          <div id="themeStickersLayer" class="theme-stickers-layer"></div>
           <!-- Full-Bleed Square Viewfinder -->
           <div class="cam-box">
             <video id="camVideo" playsinline autoplay muted></video>
@@ -1497,6 +1614,11 @@
         </div>
 
         <div class="card-box" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:14px;font-weight:800;">Chủ đề máy ảnh (Theme & Sticker)</div>
+          <div id="themePickerGrid" class="theme-grid-2col"></div>
+        </div>
+
+        <div class="card-box" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
           <div style="font-size:14px;font-weight:800;">Mở khóa giới hạn (Mã quản trị)</div>
           <div style="display:flex;gap:8px;">
             <input id="adminPinInput" type="password" class="field-input" placeholder="Nhập mã quản trị..." style="flex:1;" />
@@ -1564,28 +1686,7 @@
         </div>
         <button id="btnClearMusicMeta" class="btn-secondary" style="padding:4px 9px;">✕</button>
       </div>
-      <!-- Link & Review Caption Quick Tools -->
-      <div class="cap-special-box">
-        <div style="display:flex;gap:6px;align-items:center;">
-          <input id="linkCapUrlInput" class="field-input" style="flex:1;padding:8px 11px;font-size:12px;" placeholder="🔗 Dán đường dẫn (https://...)" />
-          <input id="linkCapLabelInput" class="field-input" style="width:105px;padding:8px 10px;font-size:12px;" placeholder="Chữ hiển thị" />
-          <button id="btnApplyLinkCap" class="btn-secondary" style="white-space:nowrap;padding:7px 11px;">Gắn</button>
-        </div>
-        <div class="star-pick-row">
-          <span style="font-size:12px;font-weight:700;color:var(--muted);">⭐ Đánh giá:</span>
-          <button class="star-pick-btn" data-star="1">★1</button>
-          <button class="star-pick-btn" data-star="2">★2</button>
-          <button class="star-pick-btn" data-star="3">★3</button>
-          <button class="star-pick-btn" data-star="4">★4</button>
-          <button class="star-pick-btn" data-star="5">★5</button>
-        </div>
-      </div>
-
-      <!-- Quick Caption Input + Search -->
-      <div style="display:flex;gap:8px;align-items:center;">
-        <input id="capIconInput" class="field-input" style="width:74px;padding:9px 10px;text-align:center;" placeholder="Icon" />
-        <input id="capSearchInput" class="field-input" style="flex:1;padding:9px 12px;" placeholder="Tìm 150 mẫu chú thích..." />
-      </div>
+      <div id="capDynamicPanel" class="cap-dynamic-panel"></div>
       <div id="capPresetsList" class="sheet-scroll"></div>
     </div>
   </div>
@@ -2449,9 +2550,8 @@
       state.quickModeIdx = 0;
       state.preUploadBlob = null;
       state.preUploadPromise = null;
-      state.caption = { presetId: "standard", text: "", icon: "", colors: [], textColor: "#FFFFFF", musicMeta: null, linkUrl: "", reviewRating: 5 };
-      if ($("linkCapUrlInput")) $("linkCapUrlInput").value = "";
-      if ($("linkCapLabelInput")) $("linkCapLabelInput").value = "";
+      state.caption = { presetId: "standard", text: "", icon: "", colors: [], textColor: "#FFFFFF", musicMeta: null, reviewRating: 5 };
+      if ($("capDynamicPanel")) { $("capDynamicPanel").classList.remove("open"); $("capDynamicPanel").innerHTML = ""; }
       if ($("musicMetaPreview")) $("musicMetaPreview").style.display = "none";
       if ($("musicLinkInput")) $("musicLinkInput").value = "";
       if ($("capInlineInput")) $("capInlineInput").placeholder = "Thêm một tin nhắn";
@@ -2504,14 +2604,21 @@
         };
       }
       if (pid === "gen_weather") {
-        const t = txt || "25°C Trời đẹp";
+        const w = state.weatherData || { tempC: 25, label: "Trời đẹp", sfIcon: "sun.max.fill", wkCond: "clear", isDay: true, colors: ["#0EA5E9", "#38BDF8"], cloud: 0.1 };
+        const t = txt || `${w.tempC}°C ${w.label}`;
+        const bgCols = (colors && colors.length >= 2) ? colors : w.colors;
         return {
           overlay_type: "caption", overlay_id: "caption:weather", alt_text: t,
           data: {
             text: t, text_color: "#FFFFFFE6", type: "weather", max_lines: maxLines,
-            background: { colors: ["#370C6F", "#575CD4"] },
-            icon: { type: "sf_symbol", data: "cloud.moon.fill", color: "#FFFFFF" },
-            payload: { temperature: 77, cloud_cover: 0.25, is_daylight: true, wk_condition: "partlyCloudy" }
+            background: { colors: bgCols },
+            icon: { type: "sf_symbol", data: w.sfIcon || "sun.max.fill", color: "#FFFFFF" },
+            payload: {
+              temperature: Math.round(w.tempC * 9 / 5 + 32),
+              cloud_cover: w.cloud ?? 0.2,
+              is_daylight: Boolean(w.isDay),
+              wk_condition: w.wkCond || "partlyCloudy"
+            }
           }
         };
       }
@@ -2537,24 +2644,7 @@
           }
         };
       }
-      if (pid === "gen_link") {
-        const rawUrl = (state.caption.linkUrl || txt || "").trim();
-        const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : (rawUrl ? `https://${rawUrl}` : "");
-        let disp = (txt && txt !== rawUrl) ? txt : "";
-        if (!disp && safeUrl) {
-          try { disp = new URL(safeUrl).hostname.replace(/^www\./, ""); } catch { disp = safeUrl; }
-        }
-        const finalTxt = disp || "Liên kết";
-        return {
-          overlay_type: "caption", overlay_id: "caption:link", alt_text: finalTxt,
-          data: {
-            text: finalTxt, text_color: "#FFFFFFE6", type: "link", max_lines: maxLines,
-            background: { material_blur: "regular", colors: [] },
-            icon: { type: "sf_symbol", data: "link", color: "#FFFFFFE6" },
-            payload: safeUrl ? { url: safeUrl } : {}
-          }
-        };
-      }
+
       if (pid === "gen_review") {
         const stars = state.caption.reviewRating || 5;
         const cleanTxt = txt.replace(/^★\d(?:\.0)?\s*[•·]?\s*/i, "").trim();
@@ -2611,13 +2701,12 @@
 
     const QUICK_CAP_MODES = [
       { id: "standard", icon: "", placeholder: "Thêm một tin nhắn", colors: [], textColor: "#FFFFFF" },
-      { id: "gen_link", icon: "🔗", placeholder: "Dán đường dẫn (https://...)", colors: [], textColor: "#FFFFFF" },
       { id: "gen_review", icon: "⭐", placeholder: "Đánh giá 5 sao...", colors: [], textColor: "#FFFFFF" },
       { id: "breaking_news", icon: "🚨", placeholder: "TIN NÓNG: Đang có biến...", colors: ["#E50914", "#B8000B"], textColor: "#FFFFFF" },
       { id: "poll", icon: "📊", placeholder: "Đặt một câu hỏi (👍/👎)...", colors: ["#2B2B30", "#18181B"], textColor: "#FFFFFF" },
       { id: "gen_music", icon: "🎵", placeholder: "Đang phát nhạc...", colors: ["#1D1D22", "#121215"], textColor: "#FFFFFF" },
       { id: "gen_location", icon: "📍", placeholder: "Vị trí hiện tại...", colors: [], textColor: "#FFFFFF" },
-      { id: "gen_weather", icon: "☀️", placeholder: "25°C Trời đẹp", colors: ["#370C6F", "#575CD4"], textColor: "#FFFFFF" }
+      { id: "gen_weather", icon: "☀️", placeholder: "Đang lấy thời tiết...", colors: ["#0EA5E9", "#38BDF8"], textColor: "#FFFFFF" }
     ];
 
     function renderCapDots() {
@@ -3526,18 +3615,254 @@
       });
     }
 
+    const CAMERA_THEMES = [
+      { id: "gold", name: "Đen Vàng", icon: "🖤", bg: "radial-gradient(circle at 50% 10%, #1c1a14 0%, #0b0b0c 72%)", gold: "#FFD60A", border: "rgba(255,214,10,0.22)", stickers: [] },
+      { id: "strawberry", name: "Hồng Dâu Sữa", icon: "🍓", bg: "radial-gradient(circle at 50% 15%, #3d1828 0%, #160b10 78%)", gold: "#FF8FAB", border: "rgba(255,143,171,0.38)", stickers: ["🍓","🎀","🍰","🌷"] },
+      { id: "matcha", name: "Xanh Bơ Matcha", icon: "🍵", bg: "radial-gradient(circle at 50% 15%, #1d3523 0%, #0b140e 78%)", gold: "#A7E87A", border: "rgba(167,232,122,0.35)", stickers: ["🍵","🥑","🌿","🫧"] },
+      { id: "taro", name: "Tím Khoai Môn", icon: "🍠", bg: "radial-gradient(circle at 50% 15%, #2e2047 0%, #110d1b 78%)", gold: "#C9A7FF", border: "rgba(201,167,255,0.36)", stickers: ["🌙","✨","🪻","🦋"] },
+      { id: "sky", name: "Xanh Trời Mây", icon: "☁️", bg: "radial-gradient(circle at 50% 15%, #18324f 0%, #0b131e 78%)", gold: "#7CC6FE", border: "rgba(124,198,254,0.36)", stickers: ["☁️","🌤️","🕊️","🌈"] },
+      { id: "shin", name: "Kem Bơ Shin", icon: "🖍️", bg: "radial-gradient(circle at 50% 15%, #3b2d16 0%, #141009 78%)", gold: "#FFD60A", border: "rgba(255,214,10,0.38)", stickers: ["🖍️","🐶","⭐","🍪"] }
+    ];
+
+    function applyCameraTheme(themeId) {
+      const th = CAMERA_THEMES.find((t) => t.id === themeId) || CAMERA_THEMES[0];
+      localStorage.setItem("locket_share_theme", th.id);
+      document.documentElement.style.setProperty("--theme-bg", th.bg);
+      document.documentElement.style.setProperty("--gold", th.gold);
+      document.documentElement.style.setProperty("--theme-border", th.border);
+      const layer = $("themeStickersLayer");
+      if (layer) {
+        const spots = [
+          "top:16px;left:18px;transform:rotate(-14deg);",
+          "top:20px;right:20px;transform:rotate(16deg);",
+          "bottom:98px;left:18px;transform:rotate(12deg);",
+          "bottom:102px;right:18px;transform:rotate(-12deg);"
+        ];
+        layer.innerHTML = (th.stickers || []).map((st, idx) =>
+          `<div class="theme-sticker" style="${spots[idx] || ""}">${st}</div>`
+        ).join("");
+      }
+      renderThemePicker();
+    }
+
+    function renderThemePicker() {
+      const grid = $("themePickerGrid");
+      if (!grid) return;
+      const cur = localStorage.getItem("locket_share_theme") || "gold";
+      grid.innerHTML = CAMERA_THEMES.map((t) => `
+        <button class="theme-card-btn ${cur === t.id ? "active" : ""}" data-tid="${t.id}">
+          <span style="font-size:18px;">${t.icon}</span>
+          <span>${t.name}</span>
+        </button>
+      `).join("");
+      grid.querySelectorAll(".theme-card-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          applyCameraTheme(b.dataset.tid);
+          showToast(`Đã đổi chủ đề: ${CAMERA_THEMES.find((x) => x.id === b.dataset.tid)?.name || ""}`);
+        });
+      });
+    }
+
+    const WEATHER_BG_PRESETS = [
+      { id: "sun", label: "Nắng ấm", colors: ["#F59E0B", "#EA580C"] },
+      { id: "sky", label: "Trời xanh", colors: ["#0EA5E9", "#38BDF8"] },
+      { id: "cloud", label: "Nhiều mây", colors: ["#475569", "#64748B"] },
+      { id: "rain", label: "Mưa mát", colors: ["#1E3A8A", "#2563EB"] },
+      { id: "night", label: "Đêm sao", colors: ["#31105E", "#575CD4"] }
+    ];
+
+    function mapWmoWeather(code, isDay) {
+      if (code === 0) return isDay
+        ? { label: "Trời quang", emoji: "☀️", sfIcon: "sun.max.fill", wkCond: "clear", colors: ["#0EA5E9", "#38BDF8"], cloud: 0.05 }
+        : { label: "Đêm quang", emoji: "🌙", sfIcon: "moon.stars.fill", wkCond: "clear", colors: ["#31105E", "#575CD4"], cloud: 0.05 };
+      if (code <= 2) return isDay
+        ? { label: "Ít mây", emoji: "⛅", sfIcon: "cloud.sun.fill", wkCond: "partlyCloudy", colors: ["#0284C7", "#7DD3FC"], cloud: 0.35 }
+        : { label: "Đêm ít mây", emoji: "☁️", sfIcon: "cloud.moon.fill", wkCond: "partlyCloudy", colors: ["#283048", "#4B6CB7"], cloud: 0.35 };
+      if (code === 3 || code === 45 || code === 48) return { label: "Nhiều mây", emoji: "☁️", sfIcon: "cloud.fill", wkCond: "cloudy", colors: ["#475569", "#64748B"], cloud: 0.8 };
+      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return { label: "Có mưa", emoji: "🌧️", sfIcon: "cloud.rain.fill", wkCond: "rain", colors: ["#1E3A8A", "#2563EB"], cloud: 0.9 };
+      if (code >= 95) return { label: "Mưa dông", emoji: "⛈️", sfIcon: "cloud.bolt.rain.fill", wkCond: "thunderstorms", colors: ["#1E1B4B", "#4338CA"], cloud: 1.0 };
+      return { label: "Mát mẻ", emoji: "🌤️", sfIcon: "cloud.sun.fill", wkCond: "partlyCloudy", colors: ["#0EA5E9", "#38BDF8"], cloud: 0.3 };
+    }
+
+    async function fetchRealWeather() {
+      let lat = 20.8449, lon = 106.6881;
+      try {
+        const pos = await new Promise((res, rej) => {
+          if (!navigator.geolocation) return rej();
+          navigator.geolocation.getCurrentPosition(res, rej, { timeout: 2500, maximumAge: 600000 });
+        });
+        lat = pos.coords.latitude;
+        lon = pos.coords.longitude;
+      } catch {}
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,weather_code,is_day&timezone=auto`;
+      const res = await fetch(url);
+      const j = await res.json();
+      const cur = j?.current || {};
+      const tempC = Math.round(cur.temperature_2m ?? 25);
+      const isDay = Boolean(cur.is_day ?? 1);
+      const info = mapWmoWeather(cur.weather_code ?? 1, isDay);
+      state.weatherData = { tempC, isDay, ...info };
+      return state.weatherData;
+    }
+
+    const CAP_SPECIAL_MODES = [
+      { id: "standard", icon: "💬", name: "Mặc định" },
+      { id: "gen_review", icon: "⭐", name: "Đánh giá" },
+      { id: "gen_weather", icon: "☀️", name: "Thời tiết" },
+      { id: "gen_location", icon: "📍", name: "Vị trí" },
+      { id: "gen_time", icon: "🕒", name: "Thời gian" },
+      { id: "gen_streak", icon: "🔥", name: "Chuỗi" },
+      { id: "breaking_news", icon: "🚨", name: "Tin nóng" },
+      { id: "gen_quote", icon: "❝", name: "Trích dẫn" },
+      { id: "poll", icon: "📊", name: "Bình chọn" },
+      { id: "gen_star_sign", icon: "♐", name: "Hoàng đạo" },
+      { id: "gen_music", icon: "🎵", name: "Đang phát" }
+    ];
+
+    function openDynamicCapPanel(modeId) {
+      const panel = $("capDynamicPanel");
+      if (!panel) return;
+      state.caption.presetId = modeId;
+      if (modeId === "gen_review") {
+        const curStar = state.caption.reviewRating || 5;
+        panel.innerHTML = `
+          <div style="font-size:12px;font-weight:800;color:var(--gold);">⭐ Chọn số sao đánh giá</div>
+          <div class="star-pick-row">
+            ${[1,2,3,4,5].map((s) => `<button class="star-pick-btn ${curStar === s ? "active" : ""}" data-star="${s}">★${s}.0</button>`).join("")}
+          </div>
+          <input id="dynCapText" class="field-input" style="padding:8px 11px;font-size:12px;" placeholder="Thêm nhận xét ngắn (tùy chọn)..." value="${state.caption.text.replace(/^★\d(?:\.0)?\s*[•·]?\s*/i, "")}" />
+        `;
+        panel.classList.add("open");
+        panel.querySelectorAll(".star-pick-btn").forEach((b) => {
+          b.addEventListener("click", () => {
+            const s = parseInt(b.dataset.star, 10) || 5;
+            state.caption.reviewRating = s;
+            state.caption.icon = "⭐";
+            state.caption.colors = [];
+            const note = ($("dynCapText")?.value || "").trim();
+            state.caption.text = note ? `★${s}.0 • ${note}` : `★${s}.0`;
+            updateCaptionPillUI();
+            openDynamicCapPanel("gen_review");
+          });
+        });
+        $("dynCapText")?.addEventListener("input", (e) => {
+          const s = state.caption.reviewRating || 5;
+          const note = e.target.value.trim();
+          state.caption.text = note ? `★${s}.0 • ${note}` : `★${s}.0`;
+          updateCaptionPillUI();
+        });
+        return;
+      }
+
+      if (modeId === "gen_weather") {
+        panel.innerHTML = `<div style="font-size:12px;color:var(--muted);">Đang lấy thời tiết thật...</div>`;
+        panel.classList.add("open");
+        fetchRealWeather().then((w) => {
+          state.caption.icon = w.emoji;
+          state.caption.colors = w.colors;
+          state.caption.textColor = "#FFFFFF";
+          state.caption.text = `${w.tempC}°C ${w.label}`;
+          updateCaptionPillUI();
+          panel.innerHTML = `
+            <div style="font-size:12px;font-weight:800;color:var(--gold);">${w.emoji} Thời tiết thật: ${w.tempC}°C • ${w.label}</div>
+            <div style="font-size:11px;color:var(--muted);">Tùy chỉnh màu nền theo tâm trạng:</div>
+            <div class="star-pick-row">
+              ${WEATHER_BG_PRESETS.map((wp) => `<button class="star-pick-btn" data-wbg="${wp.id}" style="background:linear-gradient(90deg,${wp.colors[0]},${wp.colors[1]});">${wp.label}</button>`).join("")}
+            </div>
+          `;
+          panel.querySelectorAll("[data-wbg]").forEach((b) => {
+            b.addEventListener("click", () => {
+              const found = WEATHER_BG_PRESETS.find((x) => x.id === b.dataset.wbg);
+              if (!found) return;
+              state.caption.colors = found.colors;
+              updateCaptionPillUI();
+              showToast(`Đã đổi nền thời tiết: ${found.label}`);
+            });
+          });
+        }).catch(() => {
+          panel.innerHTML = `<div style="font-size:12px;color:var(--danger);">Không kéo được API thời tiết, đang dùng mặc định.</div>`;
+        });
+        return;
+      }
+
+      const defaults = {
+        standard: { icon: "", placeholder: "Nhập lời nhắn bất kỳ...", def: "" },
+        gen_location: { icon: "📍", placeholder: "Nhập tên địa điểm...", def: "Hải Phòng" },
+        gen_time: { icon: "🕒", placeholder: "Giờ hiển thị...", def: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) },
+        gen_streak: { icon: "🔥", placeholder: "Số chuỗi...", def: "Giữ chuỗi 🔥" },
+        breaking_news: { icon: "🚨", placeholder: "TIN NÓNG: Đang có biến...", def: "TIN NÓNG" },
+        gen_quote: { icon: "❝", placeholder: "Nhập câu trích dẫn...", def: "Một ngày bình yên" },
+        poll: { icon: "📊", placeholder: "Đặt câu hỏi bình chọn...", def: "Hôm nay ổn không?" },
+        gen_star_sign: { icon: "♐", placeholder: "Cung hoàng đạo...", def: "Mùa Nhân Mã" },
+        gen_music: { icon: "🎵", placeholder: "Tên bài hát...", def: "Đang nghe nhạc" }
+      };
+      const cfg = defaults[modeId] || defaults.standard;
+      state.caption.icon = cfg.icon;
+      if (modeId === "breaking_news") { state.caption.colors = ["#E50914", "#B8000B"]; state.caption.textColor = "#FFFFFF"; }
+      else if (modeId === "poll") { state.caption.colors = ["#2B2B30", "#18181B"]; state.caption.textColor = "#FFFFFF"; }
+      else if (modeId === "gen_quote") { state.caption.colors = ["#FFFFFF", "#F4F4F5"]; state.caption.textColor = "#111111"; }
+      else { state.caption.colors = []; state.caption.textColor = "#FFFFFF"; }
+      if (!state.caption.text.trim() && cfg.def) state.caption.text = cfg.def;
+      updateCaptionPillUI();
+
+      panel.innerHTML = `
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="dynCapIcon" class="field-input" style="width:66px;padding:8px;text-align:center;font-size:13px;" placeholder="Icon" value="${state.caption.icon}" />
+          <input id="dynCapText" class="field-input" style="flex:1;padding:8px 11px;font-size:13px;" placeholder="${cfg.placeholder}" value="${state.caption.text}" />
+        </div>
+      `;
+      panel.classList.add("open");
+      $("dynCapIcon")?.addEventListener("input", (e) => { state.caption.icon = e.target.value; updateCaptionPillUI(); });
+      $("dynCapText")?.addEventListener("input", (e) => { state.caption.text = e.target.value; updateCaptionPillUI(); });
+    }
+
     function renderCaptionPresets(query = "") {
       const q = query.trim().toLowerCase();
       const filtered = COLOR_PRESETS.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.sample_text || "").toLowerCase().includes(q));
       const list = $("capPresetsList");
-      list.innerHTML = `<div class="cap-pills-wrap">` + filtered.map((p) => {
+      const modesHtml = `
+        <div style="font-size:11px;font-weight:800;color:var(--muted);margin-bottom:6px;text-transform:uppercase;">Chế độ chú thích (Chạm để chỉnh)</div>
+        <div class="cap-modes-grid">
+          ${CAP_SPECIAL_MODES.map((m) => `
+            <button class="cap-mode-card ${state.caption.presetId === m.id ? "active" : ""}" data-mid="${m.id}">
+              <span class="cap-mode-ico">${m.icon}</span>
+              <span>${m.name}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+      const searchBarHtml = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+          <input id="capSearchInputInline" class="field-input" style="flex:1;padding:8px 12px;font-size:12px;" placeholder="Tìm nhanh 150 mẫu màu & chữ..." value="${query.replace(/"/g, "&quot;")}" />
+        </div>
+      `;
+      const presetsHtml = `<div class="cap-list-1col">` + filtered.map((p) => {
         const cols = p.colors || [];
         const bgStyle = cols.length >= 2
           ? `background:linear-gradient(90deg, ${cols[0]}, ${cols[1]});color:${p.text_color || '#fff'};`
           : `background:rgba(255,255,255,0.09);color:#fff;`;
         const shortName = p.name.replace(/\s*\([^)]*\)/g, "").trim();
-        return `<button class="preset-pill" data-pid="${p.id}" style="${bgStyle}"><span>${shortName}</span></button>`;
+        const sample = p.sample_text ? `<span style="opacity:0.78;font-size:11px;">${p.sample_text}</span>` : "";
+        return `<button class="preset-pill" data-pid="${p.id}" style="${bgStyle}"><span>${p.sample_icon || ""} ${shortName}</span>${sample}</button>`;
       }).join("") + `</div>`;
+
+      list.innerHTML = modesHtml + searchBarHtml + presetsHtml;
+
+      $("capSearchInputInline")?.addEventListener("input", (e) => {
+        const val = e.target.value;
+        renderCaptionPresets(val);
+        const inp = $("capSearchInputInline");
+        if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
+      });
+
+      list.querySelectorAll(".cap-mode-card").forEach((b) => {
+        b.addEventListener("click", () => {
+          list.querySelectorAll(".cap-mode-card").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active");
+          openDynamicCapPanel(b.dataset.mid);
+        });
+      });
+
       list.querySelectorAll(".preset-pill").forEach((b) => {
         b.addEventListener("click", () => {
           const p = COLOR_PRESETS.find((x) => x.id === b.dataset.pid);
@@ -3546,10 +3871,7 @@
           state.caption.colors = p.colors || [];
           state.caption.textColor = p.text_color || "#FFFFFF";
           if (!state.caption.text.trim() && p.sample_text) state.caption.text = p.sample_text;
-          if (p.sample_icon) {
-            state.caption.icon = p.sample_icon;
-            $("capIconInput").value = p.sample_icon;
-          }
+          if (p.sample_icon) state.caption.icon = p.sample_icon;
           updateCaptionPillUI();
           $("captionSheet").classList.remove("open");
           showToast(`Đã chọn: ${p.name}`);
@@ -3719,13 +4041,10 @@
       }, { passive: true });
 
       $("btnOpenCaptionSheet").addEventListener("click", () => {
-        $("capIconInput").value = state.caption.icon;
-        renderCaptionPresets($("capSearchInput").value);
+        renderCaptionPresets("");
         $("captionSheet").classList.add("open");
       });
-      $("capSearchInput").addEventListener("input", (e) => renderCaptionPresets(e.target.value));
       $("btnCloseCaptionSheet").addEventListener("click", () => {
-        state.caption.icon = $("capIconInput").value;
         updateCaptionPillUI();
         $("captionSheet").classList.remove("open");
       });
@@ -3818,40 +4137,7 @@
         }
       });
 
-      $("btnApplyLinkCap").addEventListener("click", () => {
-        const rawUrl = $("linkCapUrlInput").value.trim();
-        if (!rawUrl) return showToast("Nhập đường dẫn (URL) trước nhé!");
-        const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-        let lbl = $("linkCapLabelInput").value.trim();
-        if (!lbl) {
-          try { lbl = new URL(safeUrl).hostname.replace(/^www\./, ""); } catch { lbl = rawUrl; }
-        }
-        state.caption.presetId = "gen_link";
-        state.caption.linkUrl = safeUrl;
-        state.caption.icon = "🔗";
-        state.caption.colors = [];
-        state.caption.textColor = "#FFFFFF";
-        state.caption.text = lbl;
-        updateCaptionPillUI();
-        $("captionSheet").classList.remove("open");
-        showToast("Đã gắn liên kết vào chú thích!");
-      });
 
-      document.querySelectorAll(".star-pick-btn").forEach((b) => {
-        b.addEventListener("click", () => {
-          document.querySelectorAll(".star-pick-btn").forEach((x) => x.classList.remove("active"));
-          b.classList.add("active");
-          const stars = parseInt(b.dataset.star, 10) || 5;
-          state.caption.presetId = "gen_review";
-          state.caption.reviewRating = stars;
-          state.caption.icon = "⭐";
-          state.caption.colors = [];
-          state.caption.textColor = "#FFFFFF";
-          state.caption.text = `★${stars}.0`;
-          updateCaptionPillUI();
-          showToast(`Đã chọn đánh giá ★${stars}.0`);
-        });
-      });
 
       $("chatTabFriends").addEventListener("click", () => {
         state.chatMode = "friends";
@@ -3928,6 +4214,7 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
+      applyCameraTheme(localStorage.getItem("locket_share_theme") || "gold");
       bindEvents();
       const saved = loadSession();
       if (saved) {
