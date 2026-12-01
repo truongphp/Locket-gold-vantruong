@@ -1273,11 +1273,16 @@
       background: transparent !important;
     }
     .glass-pill, .glass-circle, .bottom-dock, .card-box, .history-shortcut, .side-cam-btn {
-      background-color: var(--theme-tint, rgba(28, 28, 32, 0.62)) !important;
+      background-color: var(--theme-tint, rgba(28, 28, 32, 0.56)) !important;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.2);
     }
     .glass-pill, .glass-circle, .side-cam-btn, .send-circle-btn, .caption-pill-overlay, .history-shortcut, .ai-wash-pill {
-      box-shadow: 0 10px 26px rgba(0,0,0,0.52), 0 3px 8px rgba(0,0,0,0.34), inset 0 1.5px 0 rgba(255,255,255,0.26) !important;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.22) !important;
       transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease !important;
+    }
+    .history-shortcut {
+      border-radius: 999px !important;
+      padding: 7px 14px !important;
     }
     .glass-pill:active, .glass-circle:active, .side-cam-btn:active, .send-circle-btn:active, .preset-pill:active, .cap-mode-card:active {
       transform: scale(0.93) !important;
@@ -1812,6 +1817,7 @@
       { id: "ai_idol", cat: "Xu hướng & Hiệu ứng AI", icon: "🎤", name: "Thần tượng sân khấu", prompt: "Add K-pop stage spotlight glow and dreamy concert bokeh background" },
       { id: "ai_beach", cat: "Xu hướng & Hiệu ứng AI", icon: "🏖️", name: "Nắng biển", prompt: "Add bright sunny tropical beach background with crisp turquoise ocean light" },
       { id: "ai_shipper", cat: "Xu hướng & Hiệu ứng AI", icon: "🛵", name: "Đường phố Sài Gòn", prompt: "Place subject in fun bustling Saigon street cafe vibe with sunny daylight" },
+      { id: "ai_cheek_kiss", cat: "Xu hướng & Hiệu ứng AI", icon: "💋", name: "Ôm & thơm má", prompt: "Keep the exact person in the foreground completely unchanged (same face, short black hair, skin, and clothes). On the side next to them, add only one young Japanese woman with a chin-length light-brown bob haircut and thin pink round eyeglasses leaning in to gently hug their shoulder and kiss their cheek. Same room background and natural flash lighting." },
       { id: "ai_grad", cat: "Xu hướng & Hiệu ứng AI", icon: "🎓", name: "Lễ Tốt Nghiệp", prompt: "Add celebratory graduation confetti and warm campus sunlight bokeh" }
     ];
 
@@ -2262,14 +2268,30 @@
       const out = document.createElement("canvas");
       out.width = size; out.height = size;
       const ctx = out.getContext("2d", { willReadFrequently: true });
-      renderFrameToCanvas(video, ctx, size, true);
-      if (state.activeFrameCanvas) {
-        ctx.drawImage(state.activeFrameCanvas, 0, 0, size, size);
-      } else if (state.activeFrame?.url) {
+      let frameCanvas = state.activeFrameCanvas;
+      let slots = state.activeFrameSlots || [];
+      if (!frameCanvas && state.activeFrame?.url) {
         try {
-          const processed = await processFrameTransparency(state.activeFrame.url);
-          ctx.drawImage(processed, 0, 0, size, size);
+          frameCanvas = await processFrameTransparency(state.activeFrame.url);
+          slots = detectFrameCutoutSlots(frameCanvas);
         } catch {}
+      }
+      if (frameCanvas && slots.length === 1 && !isFaceCutoutFrame(state.activeFrame)) {
+        const tmp = document.createElement("canvas");
+        tmp.width = size; tmp.height = size;
+        renderFrameToCanvas(video, tmp.getContext("2d", { willReadFrequently: true }), size, true);
+        ctx.fillStyle = state.activeFrame?.bg || "#0b0b0c";
+        ctx.fillRect(0, 0, size, size);
+        const b = slots[0];
+        const scale = size / 1080;
+        const dx = b.x * scale, dy = b.y * scale, dw = b.w * scale, dh = b.h * scale;
+        const side = Math.min(dw, dh);
+        const cx = dx + (dw - side) / 2, cy = dy + (dh - side) / 2;
+        ctx.drawImage(tmp, 0, 0, size, size, dx, dy, dw, dh);
+        ctx.drawImage(frameCanvas, 0, 0, size, size);
+      } else {
+        renderFrameToCanvas(video, ctx, size, true);
+        if (frameCanvas) ctx.drawImage(frameCanvas, 0, 0, size, size);
       }
       return new Promise((resolve) => out.toBlob((b) => resolve(b), "image/jpeg", 0.88));
     }
@@ -2669,15 +2691,14 @@
           ? { type: "image", data: mm.image_url, source: "url" }
           : { type: "sf_symbol", data: "music.note", color: "#1DB954" };
         const payloadObj = { song_title: songTitle, artist: artistName };
-        if (mm?.spotify_url) payloadObj.spotify_url = mm.spotify_url;
-        if (mm?.apple_music_url) payloadObj.apple_music_url = mm.apple_music_url;
-        if (mm?.preview_url) payloadObj.preview_url = mm.preview_url;
+        if (mm?.spotify_url && String(mm.spotify_url).startsWith("http")) payloadObj.spotify_url = mm.spotify_url;
+        if (mm?.apple_music_url && String(mm.apple_music_url).startsWith("http")) payloadObj.apple_music_url = mm.apple_music_url;
         if (mm?.isrc) payloadObj.isrc = mm.isrc;
         return {
           overlay_type: "caption", overlay_id: "caption:music", alt_text: displayTxt,
           data: {
             text: displayTxt, text_color: "#FFFFFFE6", type: "music", max_lines: maxLines,
-            background: { material_blur: "ultra_thin", colors: ["#5E434D3D", "#5E434D3D"] },
+            background: { material_blur: "regular", colors: [] },
             icon: iconObj, payload: payloadObj
           }
         };
@@ -3654,12 +3675,14 @@
     }
 
     const CAMERA_THEMES = [
-      { id: "gold", name: "Đen Vàng", icon: "🖤", meta: "#12100c", bg: "linear-gradient(180deg, #1f1b13 0%, #0f0e0c 55%, #070706 100%)", tint: "rgba(28, 26, 22, 0.72)", gold: "#FFD60A", border: "rgba(255,214,10,0.28)", stickers: [] },
-      { id: "strawberry", name: "Hồng Dâu Sữa", icon: "🍓", meta: "#4f1e33", bg: "linear-gradient(180deg, #63253f 0%, #411729 55%, #280e19 100%)", tint: "rgba(104, 38, 66, 0.56)", gold: "#FF9EBB", border: "rgba(255,158,187,0.48)", stickers: ["🍓","🎀","🍰","🌷"] },
-      { id: "matcha", name: "Xanh Bơ Matcha", icon: "🍵", meta: "#214029", bg: "linear-gradient(180deg, #2b5235 0%, #1b3622 55%, #112216 100%)", tint: "rgba(42, 82, 52, 0.56)", gold: "#A7E87A", border: "rgba(167,232,122,0.45)", stickers: ["🍵","🥑","🌿","🫧"] },
-      { id: "taro", name: "Tím Khoai Môn", icon: "🍠", meta: "#3b265c", bg: "linear-gradient(180deg, #4b3175 0%, #311f4e 55%, #1e1331 100%)", tint: "rgba(76, 49, 118, 0.56)", gold: "#D0B3FF", border: "rgba(208,179,255,0.45)", stickers: ["🌙","✨","🪻","🦋"] },
-      { id: "sky", name: "Xanh Trời Mây", icon: "☁️", meta: "#1a3c61", bg: "linear-gradient(180deg, #214e7d 0%, #153354 55%, #0d2036 100%)", tint: "rgba(33, 78, 125, 0.56)", gold: "#85CEFF", border: "rgba(133,206,255,0.45)", stickers: ["☁️","🌤️","🕊️","🌈"] },
-      { id: "shin", name: "Kem Bơ Shin", icon: "🖍️", meta: "#4a3717", bg: "linear-gradient(180deg, #5e471f 0%, #3d2d12 55%, #261b0b 100%)", tint: "rgba(92, 69, 29, 0.58)", gold: "#FFD60A", border: "rgba(255,214,10,0.48)", stickers: ["🖍️","🐶","⭐","🍪"] }
+      { id: "gray", name: "Xám Cơ Bản", icon: "🩶", meta: "#242428", bg: "linear-gradient(180deg, #2b2b30 0%, #1c1c20 55%, #121215 100%)", tint: "rgba(48, 48, 54, 0.62)", gold: "#FFD60A", border: "rgba(255,255,255,0.18)", stickers: [] },
+      { id: "pink", name: "Hồng Cơ Bản", icon: "🩷", meta: "#783550", bg: "linear-gradient(180deg, #8a3f5d 0%, #632b42 55%, #421b2b 100%)", tint: "rgba(138, 63, 93, 0.52)", gold: "#FFB3C6", border: "rgba(255,179,198,0.45)", stickers: [] },
+      { id: "gold", name: "Đen Vàng", icon: "🖤", meta: "#12100c", bg: "linear-gradient(180deg, #1f1b13 0%, #0f0e0c 55%, #070706 100%)", tint: "rgba(28, 26, 22, 0.68)", gold: "#FFD60A", border: "rgba(255,214,10,0.28)", stickers: [] },
+      { id: "strawberry", name: "Hồng Dâu Sữa", icon: "🍓", meta: "#78304d", bg: "linear-gradient(180deg, #873656 0%, #5e233b 55%, #3d1425 100%)", tint: "rgba(135, 54, 86, 0.52)", gold: "#FF9EBB", border: "rgba(255,158,187,0.48)", stickers: ["🍓","🎀","🍰","🌷","🧁","🩷"] },
+      { id: "matcha", name: "Xanh Bơ Matcha", icon: "🍵", meta: "#284d31", bg: "linear-gradient(180deg, #32613d 0%, #22422a 55%, #162b1b 100%)", tint: "rgba(50, 97, 61, 0.52)", gold: "#A7E87A", border: "rgba(167,232,122,0.45)", stickers: ["🍵","🥑","🌿","🫧","🍀","🍡"] },
+      { id: "taro", name: "Tím Khoai Môn", icon: "🍠", meta: "#442c6b", bg: "linear-gradient(180deg, #563885 0%, #3b265c 55%, #26173d 100%)", tint: "rgba(86, 56, 133, 0.52)", gold: "#D0B3FF", border: "rgba(208,179,255,0.45)", stickers: ["🌙","✨","🪻","🦋","🍇","🔮"] },
+      { id: "sky", name: "Xanh Trời Mây", icon: "☁️", meta: "#1f4873", bg: "linear-gradient(180deg, #275a8f 0%, #1b3f66 55%, #122945 100%)", tint: "rgba(39, 90, 143, 0.52)", gold: "#85CEFF", border: "rgba(133,206,255,0.45)", stickers: ["☁️","🌤️","🕊️","🌈","🫧","💙"] },
+      { id: "shin", name: "Shin & Bạch Tuyết", icon: "🖍️", meta: "#57401a", bg: "linear-gradient(180deg, #6b5022 0%, #4a3615 55%, #30220c 100%)", tint: "rgba(107, 80, 34, 0.54)", gold: "#FFD60A", border: "rgba(255,214,10,0.48)", stickers: ["👦","🐶","🖍️","🍪","⭐","💛"] }
     ];
 
     function applyCameraTheme(themeId) {
@@ -3670,14 +3693,16 @@
       document.documentElement.style.setProperty("--gold", th.gold);
       document.documentElement.style.setProperty("--theme-border", th.border);
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute("content", th.meta || "#0b0b0c");
+      if (metaTheme) metaTheme.setAttribute("content", th.meta || "#18181b");
       const layer = $("themeStickersLayer");
       if (layer) {
         const spots = [
-          "top:16px;left:18px;transform:rotate(-14deg);",
-          "top:20px;right:20px;transform:rotate(16deg);",
-          "bottom:98px;left:18px;transform:rotate(12deg);",
-          "bottom:102px;right:18px;transform:rotate(-12deg);"
+          "top:8px;left:16px;transform:rotate(-14deg);font-size:24px;",
+          "top:10px;right:18px;transform:rotate(14deg);font-size:24px;",
+          "top:48px;left:10px;transform:rotate(10deg);font-size:18px;",
+          "top:48px;right:12px;transform:rotate(-10deg);font-size:18px;",
+          "bottom:102px;left:16px;transform:rotate(12deg);font-size:24px;",
+          "bottom:104px;right:16px;transform:rotate(-12deg);font-size:24px;"
         ];
         layer.innerHTML = (th.stickers || []).map((st, idx) =>
           `<div class="theme-sticker" style="${spots[idx] || ""}">${st}</div>`
