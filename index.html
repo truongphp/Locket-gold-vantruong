@@ -2018,6 +2018,7 @@
       calYear: new Date().getFullYear(),
       calMonth: new Date().getMonth() + 1,
       calMoments: [],
+      calTotal: 0,
       calStreak: 0,
       flexCardIdx: 0,
       flexPaletteIdx: 0,
@@ -3415,14 +3416,45 @@
           } catch {}
         }
 
-        for (let p = 0; p < SHARE_CAL_MAX_PAGES; p++) {
-          let url = `${WORKER_URL}/firestore-locket/history/${state.session.uid}/entries?orderBy=${encodeURIComponent("date desc")}&pageSize=100`;
+        // 1. Đếm tổng tức thì (cân 10k-100k+ ảnh trong 1 request) & lấy ngày tham gia đầu tiên song song
+        let aggTotal = 0;
+        const [aggRes, firstRes] = await Promise.all([
+          fetch(`${WORKER_URL}/firestore-locket/history/${state.session.uid}:runAggregationQuery`, {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              structuredAggregationQuery: {
+                structuredQuery: { from: [{ collectionId: "entries" }] },
+                aggregations: [{ alias: "total", count: {} }]
+              }
+            })
+          }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch(`${WORKER_URL}/firestore-locket/history/${state.session.uid}/entries?orderBy=${encodeURIComponent("date asc")}&pageSize=1`, {
+            headers: { "Authorization": `Bearer ${token}` }
+          }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+        ]);
+
+        if (Array.isArray(aggRes)) {
+          const iv = aggRes?.[0]?.result?.aggregateFields?.total?.integerValue;
+          if (iv !== undefined) aggTotal = parseInt(iv, 10) || 0;
+        }
+        const firstDocs = (firstRes?.documents || []).map(parseFirestoreMomentDoc);
+        if (firstDocs[0]?.date?._seconds) {
+          state.flexJoinDate = new Date((firstDocs[0].date._seconds + 7 * 3600) * 1000).toISOString().slice(0, 10);
+          if ($("flexJoinDateInput")) $("flexJoinDateInput").value = state.flexJoinDate;
+        }
+
+        // 2. Nếu đã có aggTotal, chỉ tải tối đa 300 ảnh mới nhất cho lịch & Polaroid; nếu chưa, fallback quét pageSize=300
+        const maxPages = aggTotal > 0 ? 3 : 100;
+        const pSize = aggTotal > 0 ? 100 : 300;
+        for (let p = 0; p < maxPages; p++) {
+          let url = `${WORKER_URL}/firestore-locket/history/${state.session.uid}/entries?orderBy=${encodeURIComponent("date desc")}&pageSize=${pSize}`;
           if (pageTok) url += `&pageToken=${encodeURIComponent(pageTok)}`;
           const r = await fetch(url, { headers: { "Authorization": `Bearer ${token}` } });
           const j = await r.json();
           if (!r.ok) throw new Error(j.error?.message || j.error || "Không tải được lịch");
           all = [...all, ...((j.documents || []).map(parseFirestoreMomentDoc))];
-          $("calTotalCount").textContent = String(all.length);
+          $("calTotalCount").textContent = String(aggTotal > 0 ? aggTotal : all.length);
           if (p === 0) {
             state.calMoments = all;
             renderCalendarMonth();
@@ -3432,6 +3464,7 @@
         }
         if (!streakVal) streakVal = computeStreakFromMoments(all);
         state.calMoments = all;
+        state.calTotal = aggTotal > 0 ? aggTotal : all.length;
         state.calStreak = streakVal;
         if (!state.flexJoinDate && all.length) {
           let minSec = Infinity;
@@ -3441,7 +3474,7 @@
             if ($("flexJoinDateInput")) $("flexJoinDateInput").value = state.flexJoinDate;
           }
         }
-        $("calTotalCount").textContent = String(all.length);
+        $("calTotalCount").textContent = String(state.calTotal);
         $("calStreakCount").textContent = String(streakVal);
         renderCalendarMonth();
       } catch (err) {
@@ -4670,7 +4703,7 @@
       ctx.scale(scale, scale);
 
       const pal = FLEX_PALETTES[paletteIdx % FLEX_PALETTES.length];
-      const totalCount = state.calMoments.length || 0;
+      const totalCount = state.calTotal || state.calMoments.length || 0;
       const streakCount = state.calStreak || 0;
       const displayName = state.session?.displayName || "Bạn";
 
