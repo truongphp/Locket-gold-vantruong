@@ -1373,6 +1373,29 @@
       background: rgba(255,214,10,0.14);
     }
 
+
+    .booth-mode-bar {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      z-index: 4;
+    }
+    .booth-mode-bar.show { display: flex; }
+    .booth-thumbs-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .booth-mini-thumb {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1.5px solid var(--gold);
+    }
+
   </style>
 </head>
 <body>
@@ -1429,6 +1452,7 @@
             <div class="cam-top-controls">
               <div class="cam-top-group">
                 <button id="btnDateStamp" class="cam-pill-mini" title="Dấu ngày máy phim">'26</button>
+                <button id="btnCamTimer" class="cam-pill-mini" title="Hẹn giờ chụp">⏱️ Tắt</button>
               </div>
               <div class="cam-top-group">
                 <button id="btnClearFrame" class="cam-pill-mini" style="display:none;">✕ Bỏ khung</button>
@@ -1469,6 +1493,17 @@
               <div>Chưa bật Camera hoặc trình duyệt đang chặn.<br/>Bấm bật lại hoặc chọn ảnh/video từ thư viện.</div>
               <button id="btnRetryCam" class="btn-secondary">Bật lại Camera</button>
             </div>
+          </div>
+
+          <div id="boothModeBar" class="booth-mode-bar">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="seg-tabs">
+                <button id="boothStyleAuto" class="seg-tab active">⚡ Tự động 2s</button>
+                <button id="boothStyleManual" class="seg-tab">📸 Từng tấm</button>
+              </div>
+              <button id="btnUndoBoothShot" class="cam-pill-mini" style="display:none;">↩ Chụp lại</button>
+            </div>
+            <div id="boothThumbsRow" class="booth-thumbs-row"></div>
           </div>
 
           <!-- Clean 3-Button Shutter Row + History Pill -->
@@ -1833,6 +1868,9 @@
       dateStamp: false,
       boothMode: false,
       boothCapturing: false,
+      camTimerSec: 0,
+      boothCaptureStyle: "auto",
+      manualBoothShots: [],
       activeFrame: null,
       activeFrameCanvas: null,
       activeFrameSlots: [],
@@ -2296,32 +2334,146 @@
       return new Promise((resolve) => out.toBlob((b) => resolve(b), "image/jpeg", 0.88));
     }
 
+    async function runCountdownSeconds(secCount) {
+      if (!secCount || secCount <= 0) return;
+      const cd = $("camCountdown");
+      cd.style.display = "flex";
+      try {
+        for (let s = secCount; s >= 1; s--) {
+          cd.textContent = String(s);
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+      } finally {
+        cd.style.display = "none";
+      }
+    }
+
+    function updateBoothModeUI() {
+      const bar = $("boothModeBar");
+      if (!bar) return;
+      bar.classList.toggle("show", Boolean(state.boothMode));
+      $("boothStyleAuto")?.classList.toggle("active", state.boothCaptureStyle === "auto");
+      $("boothStyleManual")?.classList.toggle("active", state.boothCaptureStyle === "manual");
+      const shotCount = inferFrameShotCount(state.activeFrame, state.activeFrameSlots);
+      const shots = state.manualBoothShots || [];
+      const undoBtn = $("btnUndoBoothShot");
+      if (undoBtn) undoBtn.style.display = (state.boothCaptureStyle === "manual" && shots.length > 0) ? "inline-flex" : "none";
+      const row = $("boothThumbsRow");
+      if (row) {
+        if (state.boothCaptureStyle === "manual" && state.boothMode) {
+          row.innerHTML = `<span style="font-size:11px;font-weight:800;color:var(--gold);margin-right:4px;">${shots.length}/${shotCount}</span>` +
+            shots.map((c) => `<img class="booth-mini-thumb" src="${c.toDataURL("image/jpeg", 0.5)}" alt="shot" />`).join("");
+        } else {
+          row.innerHTML = "";
+        }
+      }
+    }
+
+    async function composeBoothGridAndSend(shots) {
+      const shotCount = inferFrameShotCount(state.activeFrame, state.activeFrameSlots);
+      const grid = document.createElement("canvas");
+      grid.width = 1080; grid.height = 1080;
+      const gctx = grid.getContext("2d");
+      gctx.fillStyle = state.activeFrame?.bg || "#111115";
+      gctx.fillRect(0, 0, 1080, 1080);
+
+      const boxes = state.activeFrameSlots;
+      if (boxes && boxes.length >= shotCount) {
+        for (let i = 0; i < shotCount; i++) {
+          const b = boxes[i];
+          const sSide = Math.max(b.w, b.h);
+          const dx = b.x + (b.w - sSide) / 2;
+          const dy = b.y + (b.h - sSide) / 2;
+          gctx.save();
+          gctx.beginPath();
+          gctx.rect(b.x, b.y, b.w, b.h);
+          gctx.clip();
+          gctx.drawImage(shots[i], dx, dy, sSide, sSide);
+          gctx.restore();
+        }
+      } else if (shotCount === 2) {
+        const pad = 26, gap = 18, w = (1080 - pad * 2 - gap) / 2, h = 1080 - pad * 2;
+        gctx.drawImage(shots[0], pad, pad + (h - w) / 2, w, w);
+        gctx.drawImage(shots[1], pad + w + gap, pad + (h - w) / 2, w, w);
+      } else if (shotCount === 3) {
+        gctx.drawImage(shots[0], 40, 40, 480, 480);
+        gctx.drawImage(shots[1], 560, 40, 480, 480);
+        gctx.drawImage(shots[2], 300, 560, 480, 480);
+      } else {
+        const pad = 26, gap = 18, cell = (1080 - pad * 2 - gap) / 2;
+        [[pad, pad], [pad + cell + gap, pad], [pad, pad + cell + gap], [pad + cell + gap, pad + cell + gap]].forEach(([cx, cy], idx) => {
+          if (shots[idx]) gctx.drawImage(shots[idx], cx, cy, cell, cell);
+        });
+      }
+
+      if (state.activeFrameCanvas) {
+        gctx.drawImage(state.activeFrameCanvas, 0, 0, 1080, 1080);
+      } else if (state.activeFrame?.url) {
+        try {
+          const processed = await processFrameTransparency(state.activeFrame.url);
+          gctx.drawImage(processed, 0, 0, 1080, 1080);
+        } catch {}
+      }
+
+      const blob = await new Promise((resolve) => grid.toBlob((b) => resolve(b), "image/jpeg", 0.88));
+      state.manualBoothShots = [];
+      updateBoothModeUI();
+      enterSendStage(blob, false);
+      if (state.pendingAiStyle) {
+        const p = state.pendingAiStyle.prompt;
+        state.pendingAiStyle = null;
+        runAiEffect(p);
+      }
+    }
+
     async function handleShutterClick() {
       if (state.boothCapturing) return;
       const video = $("camVideo");
       if (!video.videoWidth) return showToast("Camera chưa sẵn sàng, hãy chọn ảnh từ thư viện!");
 
       if (!state.boothMode) {
-        const blob = await captureSingleBlob(1080);
-        enterSendStage(blob, false);
-        if (state.pendingAiStyle) {
-          const p = state.pendingAiStyle.prompt;
-          state.pendingAiStyle = null;
-          runAiEffect(p);
+        state.boothCapturing = true;
+        try {
+          if (state.camTimerSec > 0) await runCountdownSeconds(state.camTimerSec);
+          const blob = await captureSingleBlob(1080);
+          enterSendStage(blob, false);
+          if (state.pendingAiStyle) {
+            const p = state.pendingAiStyle.prompt;
+            state.pendingAiStyle = null;
+            runAiEffect(p);
+          }
+        } finally {
+          state.boothCapturing = false;
         }
         return;
       }
 
       const shotCount = inferFrameShotCount(state.activeFrame, state.activeFrameSlots);
       state.boothCapturing = true;
-      const shots = [];
       const cd = $("camCountdown");
       try {
+        if (state.boothCaptureStyle === "manual") {
+          if (state.camTimerSec > 0) await runCountdownSeconds(state.camTimerSec);
+          const shotCanvas = document.createElement("canvas");
+          shotCanvas.width = 640; shotCanvas.height = 640;
+          renderFrameToCanvas(video, shotCanvas.getContext("2d", { willReadFrequently: true }), 640, true);
+          state.manualBoothShots.push(shotCanvas);
+          updateBoothModeUI();
+          if (state.manualBoothShots.length >= shotCount) {
+            await composeBoothGridAndSend(state.manualBoothShots);
+          } else {
+            showToast(`Đã chụp tấm ${state.manualBoothShots.length}/${shotCount} — tạo dáng tiếp rồi bấm chụp!`);
+          }
+          return;
+        }
+
+        if (state.camTimerSec > 0) await runCountdownSeconds(state.camTimerSec);
+        const shots = [];
         for (let i = 0; i < shotCount; i++) {
           cd.style.display = "flex";
           for (let sec = 2; sec >= 1; sec--) {
             cd.textContent = String(sec);
-            await new Promise((r) => setTimeout(r, 600));
+            await new Promise((r) => setTimeout(r, 1000));
           }
           cd.textContent = `${i + 1}/${shotCount}`;
           const shotCanvas = document.createElement("canvas");
@@ -2331,58 +2483,7 @@
           await new Promise((r) => setTimeout(r, 220));
         }
         cd.style.display = "none";
-
-        const grid = document.createElement("canvas");
-        grid.width = 1080; grid.height = 1080;
-        const gctx = grid.getContext("2d");
-        gctx.fillStyle = state.activeFrame?.bg || "#111115";
-        gctx.fillRect(0, 0, 1080, 1080);
-
-        const boxes = state.activeFrameSlots;
-        if (boxes && boxes.length >= shotCount) {
-          // Fit each shot cleanly inside its exact detected cutout box (zero seam cuts!)
-          for (let i = 0; i < shotCount; i++) {
-            const b = boxes[i];
-            const sSide = Math.max(b.w, b.h);
-            const dx = b.x + (b.w - sSide) / 2;
-            const dy = b.y + (b.h - sSide) / 2;
-            gctx.save();
-            gctx.beginPath();
-            gctx.rect(b.x, b.y, b.w, b.h);
-            gctx.clip();
-            gctx.drawImage(shots[i], dx, dy, sSide, sSide);
-            gctx.restore();
-          }
-        } else if (shotCount === 2) {
-          const pad = 26, gap = 18, w = (1080 - pad * 2 - gap) / 2, h = 1080 - pad * 2;
-          gctx.drawImage(shots[0], pad, pad + (h - w) / 2, w, w);
-          gctx.drawImage(shots[1], pad + w + gap, pad + (h - w) / 2, w, w);
-        } else if (shotCount === 3) {
-          gctx.drawImage(shots[0], 40, 40, 480, 480);
-          gctx.drawImage(shots[1], 560, 40, 480, 480);
-          gctx.drawImage(shots[2], 300, 560, 480, 480);
-        } else {
-          const pad = 26, gap = 18, cell = (1080 - pad * 2 - gap) / 2;
-          [[pad, pad], [pad + cell + gap, pad], [pad, pad + cell + gap], [pad + cell + gap, pad + cell + gap]].forEach(([cx, cy], idx) => {
-            if (shots[idx]) gctx.drawImage(shots[idx], cx, cy, cell, cell);
-          });
-        }
-
-        if (state.activeFrameCanvas) {
-          gctx.drawImage(state.activeFrameCanvas, 0, 0, 1080, 1080);
-        } else if (state.activeFrame?.url) {
-          try {
-            const processed = await processFrameTransparency(state.activeFrame.url);
-            gctx.drawImage(processed, 0, 0, 1080, 1080);
-          } catch {}
-        }
-        const blob = await new Promise((resolve) => grid.toBlob((b) => resolve(b), "image/jpeg", 0.88));
-        enterSendStage(blob, false);
-        if (state.pendingAiStyle) {
-          const p = state.pendingAiStyle.prompt;
-          state.pendingAiStyle = null;
-          runAiEffect(p);
-        }
+        await composeBoothGridAndSend(shots);
       } finally {
         cd.style.display = "none";
         state.boothCapturing = false;
@@ -3560,6 +3661,8 @@
       state.activeFrameCanvas = null;
       state.activeFrameSlots = [];
       state.boothMode = false;
+      state.manualBoothShots = [];
+      updateBoothModeUI();
       const ov = $("camFrameOverlay");
       if (!fr) {
         ov.style.display = "none";
@@ -3573,6 +3676,7 @@
       if (!fr.url) {
         // Pure CSS/Canvas 2x2 dark/white frame
         state.boothMode = true;
+        updateBoothModeUI();
         ov.style.display = "none";
         return;
       }
@@ -3585,6 +3689,7 @@
         state.activeFrameSlots = detectFrameCutoutSlots(processed);
         const shotCnt = inferFrameShotCount(fr, state.activeFrameSlots);
         state.boothMode = shotCnt >= 2;
+        updateBoothModeUI();
         if (showLive) {
           ov.src = processed.toDataURL("image/png");
           ov.style.display = "block";
@@ -4127,6 +4232,30 @@
       $("btnDateStamp").addEventListener("click", () => {
         state.dateStamp = !state.dateStamp;
         $("btnDateStamp").classList.toggle("on", state.dateStamp);
+      });
+      $("btnCamTimer").addEventListener("click", () => {
+        const steps = [0, 3, 5, 10];
+        const next = steps[(steps.indexOf(state.camTimerSec) + 1) % steps.length];
+        state.camTimerSec = next;
+        $("btnCamTimer").textContent = next ? `⏱️ ${next}s` : "⏱️ Tắt";
+        $("btnCamTimer").classList.toggle("on", next > 0);
+      });
+      $("boothStyleAuto").addEventListener("click", () => {
+        state.boothCaptureStyle = "auto";
+        state.manualBoothShots = [];
+        updateBoothModeUI();
+      });
+      $("boothStyleManual").addEventListener("click", () => {
+        state.boothCaptureStyle = "manual";
+        state.manualBoothShots = [];
+        updateBoothModeUI();
+      });
+      $("btnUndoBoothShot").addEventListener("click", () => {
+        if (state.manualBoothShots.length > 0) {
+          state.manualBoothShots.pop();
+          updateBoothModeUI();
+          showToast("Đã bỏ tấm vừa rồi, mời bác chụp lại!");
+        }
       });
       $("btnClearFrame").addEventListener("click", () => applyActiveFrame(null));
       let holdTimer = null;
