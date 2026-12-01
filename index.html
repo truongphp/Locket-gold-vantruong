@@ -153,11 +153,11 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
       flex: 1;
-      gap: 18px;
+      gap: 0;
       width: 100%;
-      padding-top: 14px;
+      padding-top: 22px;
     }
     .cam-box {
       position: relative;
@@ -400,14 +400,18 @@
       font-size: 13px;
     }
 
-    /* Shutter Controls (Clean 3-icon row + History pill like Locket iOS) */
+    /* Shutter Controls (Centered 3-icon row + History pill right above bottom dock) */
     .shutter-block {
+      flex: 1;
       width: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
-      padding-bottom: 4px;
+      justify-content: space-between;
+      padding: 10px 0 6px;
+    }
+    .shutter-block .shutter-row {
+      margin: auto 0;
     }
     .shutter-row {
       width: 100%;
@@ -1261,9 +1265,15 @@
 
 
     /* 3D Depth & Elevation + Theme Grids + Clean Caption Grids */
-    body {
+    html, body {
       background: var(--theme-bg, #0b0b0c) !important;
       transition: background 0.35s ease;
+    }
+    .app-shell {
+      background: transparent !important;
+    }
+    .glass-pill, .glass-circle, .bottom-dock, .card-box, .history-shortcut, .side-cam-btn {
+      background-color: var(--theme-tint, rgba(28, 28, 32, 0.62)) !important;
     }
     .glass-pill, .glass-circle, .side-cam-btn, .send-circle-btn, .caption-pill-overlay, .history-shortcut, .ai-wash-pill {
       box-shadow: 0 10px 26px rgba(0,0,0,0.52), 0 3px 8px rgba(0,0,0,0.34), inset 0 1.5px 0 rgba(255,255,255,0.26) !important;
@@ -1822,6 +1832,8 @@
       activeFrameSlots: [],
       pendingAiStyle: null,
       isRecording: false,
+      holdCanceled: false,
+      abortRecording: false,
       mediaRecorder: null,
       recTimerId: null,
       recSeconds: 0,
@@ -2463,6 +2475,7 @@
       if (!mimeType) return showToast("Trình duyệt không hỗ trợ quay video trực tiếp.");
 
       state.isRecording = true;
+      state.abortRecording = false;
       state.recSeconds = 0;
       $("btnShutter").classList.add("recording");
       $("recTimerPill").classList.add("show");
@@ -2474,16 +2487,31 @@
         micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         micStream.getAudioTracks().forEach((t) => stream.addTrack(t));
       } catch {}
+
+      if (state.holdCanceled || state.abortRecording) {
+        if (micStream) micStream.getTracks().forEach((t) => t.stop());
+        state.isRecording = false;
+        $("btnShutter").classList.remove("recording");
+        $("recTimerPill").classList.remove("show");
+        return;
+      }
+
       const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 650000 });
       state.mediaRecorder = recorder;
       const chunks = [];
       recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
       recorder.onstop = () => {
         clearInterval(state.recTimerId);
+        state.recTimerId = null;
         if (micStream) micStream.getTracks().forEach((t) => t.stop());
         state.isRecording = false;
+        state.mediaRecorder = null;
         $("btnShutter").classList.remove("recording");
         $("recTimerPill").classList.remove("show");
+        if (state.abortRecording) {
+          state.abortRecording = false;
+          return;
+        }
         const outBlob = new Blob(chunks, { type: mimeType.split(";")[0] });
         if (outBlob.size > 5.8 * 1024 * 1024) {
           showToast("Video vừa quay hơi nặng (> 5.8 MB), hãy quay ngắn hơn chút nhé!", 3500);
@@ -2495,20 +2523,29 @@
       };
       recorder.start(300);
 
+      clearInterval(state.recTimerId);
       state.recTimerId = setInterval(() => {
         state.recSeconds += 1;
         const mm = String(Math.floor(state.recSeconds / 60)).padStart(2, "0");
         const ss = String(state.recSeconds % 60).padStart(2, "0");
         $("recTimerText").textContent = `${mm}:${ss} / 01:00`;
         if (state.recSeconds >= 60) {
-          stopHoldVideoRecording();
+          stopHoldVideoRecording(false);
         }
       }, 1000);
     }
 
-    function stopHoldVideoRecording() {
-      if (state.isRecording && state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
-        state.mediaRecorder.stop();
+    function stopHoldVideoRecording(abort = false) {
+      state.holdCanceled = true;
+      if (abort) state.abortRecording = true;
+      clearInterval(state.recTimerId);
+      state.recTimerId = null;
+      if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
+        try { state.mediaRecorder.stop(); } catch {}
+      } else {
+        state.isRecording = false;
+        $("btnShutter").classList.remove("recording");
+        $("recTimerPill").classList.remove("show");
       }
     }
 
@@ -2542,6 +2579,7 @@
     }
 
     function exitSendStage() {
+      stopHoldVideoRecording(true);
       $("sendStage").classList.remove("active");
       $("camStage").style.display = "flex";
       if (state.capturedUrl) { URL.revokeObjectURL(state.capturedUrl); state.capturedUrl = null; }
@@ -3616,20 +3654,23 @@
     }
 
     const CAMERA_THEMES = [
-      { id: "gold", name: "Đen Vàng", icon: "🖤", bg: "radial-gradient(circle at 50% 10%, #1c1a14 0%, #0b0b0c 72%)", gold: "#FFD60A", border: "rgba(255,214,10,0.22)", stickers: [] },
-      { id: "strawberry", name: "Hồng Dâu Sữa", icon: "🍓", bg: "radial-gradient(circle at 50% 15%, #3d1828 0%, #160b10 78%)", gold: "#FF8FAB", border: "rgba(255,143,171,0.38)", stickers: ["🍓","🎀","🍰","🌷"] },
-      { id: "matcha", name: "Xanh Bơ Matcha", icon: "🍵", bg: "radial-gradient(circle at 50% 15%, #1d3523 0%, #0b140e 78%)", gold: "#A7E87A", border: "rgba(167,232,122,0.35)", stickers: ["🍵","🥑","🌿","🫧"] },
-      { id: "taro", name: "Tím Khoai Môn", icon: "🍠", bg: "radial-gradient(circle at 50% 15%, #2e2047 0%, #110d1b 78%)", gold: "#C9A7FF", border: "rgba(201,167,255,0.36)", stickers: ["🌙","✨","🪻","🦋"] },
-      { id: "sky", name: "Xanh Trời Mây", icon: "☁️", bg: "radial-gradient(circle at 50% 15%, #18324f 0%, #0b131e 78%)", gold: "#7CC6FE", border: "rgba(124,198,254,0.36)", stickers: ["☁️","🌤️","🕊️","🌈"] },
-      { id: "shin", name: "Kem Bơ Shin", icon: "🖍️", bg: "radial-gradient(circle at 50% 15%, #3b2d16 0%, #141009 78%)", gold: "#FFD60A", border: "rgba(255,214,10,0.38)", stickers: ["🖍️","🐶","⭐","🍪"] }
+      { id: "gold", name: "Đen Vàng", icon: "🖤", meta: "#12100c", bg: "linear-gradient(180deg, #1f1b13 0%, #0f0e0c 55%, #070706 100%)", tint: "rgba(28, 26, 22, 0.72)", gold: "#FFD60A", border: "rgba(255,214,10,0.28)", stickers: [] },
+      { id: "strawberry", name: "Hồng Dâu Sữa", icon: "🍓", meta: "#4f1e33", bg: "linear-gradient(180deg, #63253f 0%, #411729 55%, #280e19 100%)", tint: "rgba(104, 38, 66, 0.56)", gold: "#FF9EBB", border: "rgba(255,158,187,0.48)", stickers: ["🍓","🎀","🍰","🌷"] },
+      { id: "matcha", name: "Xanh Bơ Matcha", icon: "🍵", meta: "#214029", bg: "linear-gradient(180deg, #2b5235 0%, #1b3622 55%, #112216 100%)", tint: "rgba(42, 82, 52, 0.56)", gold: "#A7E87A", border: "rgba(167,232,122,0.45)", stickers: ["🍵","🥑","🌿","🫧"] },
+      { id: "taro", name: "Tím Khoai Môn", icon: "🍠", meta: "#3b265c", bg: "linear-gradient(180deg, #4b3175 0%, #311f4e 55%, #1e1331 100%)", tint: "rgba(76, 49, 118, 0.56)", gold: "#D0B3FF", border: "rgba(208,179,255,0.45)", stickers: ["🌙","✨","🪻","🦋"] },
+      { id: "sky", name: "Xanh Trời Mây", icon: "☁️", meta: "#1a3c61", bg: "linear-gradient(180deg, #214e7d 0%, #153354 55%, #0d2036 100%)", tint: "rgba(33, 78, 125, 0.56)", gold: "#85CEFF", border: "rgba(133,206,255,0.45)", stickers: ["☁️","🌤️","🕊️","🌈"] },
+      { id: "shin", name: "Kem Bơ Shin", icon: "🖍️", meta: "#4a3717", bg: "linear-gradient(180deg, #5e471f 0%, #3d2d12 55%, #261b0b 100%)", tint: "rgba(92, 69, 29, 0.58)", gold: "#FFD60A", border: "rgba(255,214,10,0.48)", stickers: ["🖍️","🐶","⭐","🍪"] }
     ];
 
     function applyCameraTheme(themeId) {
       const th = CAMERA_THEMES.find((t) => t.id === themeId) || CAMERA_THEMES[0];
       localStorage.setItem("locket_share_theme", th.id);
       document.documentElement.style.setProperty("--theme-bg", th.bg);
+      document.documentElement.style.setProperty("--theme-tint", th.tint);
       document.documentElement.style.setProperty("--gold", th.gold);
       document.documentElement.style.setProperty("--theme-border", th.border);
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) metaTheme.setAttribute("content", th.meta || "#0b0b0c");
       const layer = $("themeStickersLayer");
       if (layer) {
         const spots = [
@@ -3934,21 +3975,34 @@
       $("btnClearFrame").addEventListener("click", () => applyActiveFrame(null));
       let holdTimer = null;
       let didHold = false;
+      let pointerActive = false;
       const shutterEl = $("btnShutter");
       shutterEl.addEventListener("contextmenu", (e) => e.preventDefault());
       shutterEl.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
       shutterEl.addEventListener("pointerdown", (e) => {
         e.preventDefault();
+        if (state.isRecording) {
+          stopHoldVideoRecording(false);
+          return;
+        }
+        pointerActive = true;
         didHold = false;
+        state.holdCanceled = false;
+        try { shutterEl.setPointerCapture(e.pointerId); } catch {}
+        clearTimeout(holdTimer);
         holdTimer = setTimeout(() => {
+          if (!pointerActive) return;
           didHold = true;
           startHoldVideoRecording();
         }, 260);
       });
       const endShutter = () => {
+        if (!pointerActive && !state.isRecording) return;
+        pointerActive = false;
         clearTimeout(holdTimer);
-        if (didHold) {
-          stopHoldVideoRecording();
+        state.holdCanceled = true;
+        if (didHold || state.isRecording) {
+          stopHoldVideoRecording(false);
         } else {
           handleShutterClick();
         }
@@ -3956,8 +4010,13 @@
       };
       shutterEl.addEventListener("pointerup", endShutter);
       shutterEl.addEventListener("pointercancel", () => {
+        pointerActive = false;
         clearTimeout(holdTimer);
-        stopHoldVideoRecording();
+        stopHoldVideoRecording(false);
+        didHold = false;
+      });
+      window.addEventListener("pointerup", () => {
+        if (pointerActive || state.isRecording) endShutter();
       });
 
       // Inside-camera inline filter carousel toggle
