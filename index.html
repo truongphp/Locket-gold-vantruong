@@ -3416,16 +3416,38 @@
           } catch {}
         }
 
-        // 1. Đếm tổng tức thì (cân 10k-100k+ ảnh trong 1 request) & lấy ngày tham gia đầu tiên song song
+        // 1. Đếm tổng ảnh CỦA CHÍNH BẠN (lọc user == uid, không đếm bài bạn bè) & lấy ngày tham gia đầu tiên
         let aggTotal = 0;
-        const [aggRes, firstRes] = await Promise.all([
+        const myFilter = {
+          fieldFilter: {
+            field: { fieldPath: "user" },
+            op: "EQUAL",
+            value: { stringValue: state.session.uid }
+          }
+        };
+        const [aggRes, firstMyRes, firstAnyRes] = await Promise.all([
           fetch(`${WORKER_URL}/firestore-locket/history/${state.session.uid}:runAggregationQuery`, {
             method: "POST",
             headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
             body: JSON.stringify({
               structuredAggregationQuery: {
-                structuredQuery: { from: [{ collectionId: "entries" }] },
+                structuredQuery: {
+                  from: [{ collectionId: "entries" }],
+                  where: myFilter
+                },
                 aggregations: [{ alias: "total", count: {} }]
+              }
+            })
+          }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch(`${WORKER_URL}/firestore-locket/history/${state.session.uid}:runQuery`, {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              structuredQuery: {
+                from: [{ collectionId: "entries" }],
+                where: myFilter,
+                orderBy: [{ field: { fieldPath: "date" }, direction: "ASCENDING" }],
+                limit: 1
               }
             })
           }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
@@ -3438,13 +3460,15 @@
           const iv = aggRes?.[0]?.result?.aggregateFields?.total?.integerValue;
           if (iv !== undefined) aggTotal = parseInt(iv, 10) || 0;
         }
-        const firstDocs = (firstRes?.documents || []).map(parseFirestoreMomentDoc);
-        if (firstDocs[0]?.date?._seconds) {
-          state.flexJoinDate = new Date((firstDocs[0].date._seconds + 7 * 3600) * 1000).toISOString().slice(0, 10);
+        const firstMyDoc = Array.isArray(firstMyRes) && firstMyRes[0]?.document ? parseFirestoreMomentDoc(firstMyRes[0].document) : null;
+        const firstAnyDocs = (firstAnyRes?.documents || []).map(parseFirestoreMomentDoc);
+        const earliestDoc = firstMyDoc || firstAnyDocs[0];
+        if (earliestDoc?.date?._seconds) {
+          state.flexJoinDate = new Date((earliestDoc.date._seconds + 7 * 3600) * 1000).toISOString().slice(0, 10);
           if ($("flexJoinDateInput")) $("flexJoinDateInput").value = state.flexJoinDate;
         }
 
-        // 2. Nếu đã có aggTotal, chỉ tải tối đa 300 ảnh mới nhất cho lịch & Polaroid; nếu chưa, fallback quét pageSize=300
+        // 2. Nếu đã có aggTotal, chỉ tải tối đa 300 bài gần nhất (lọc bài của bạn); nếu chưa, fallback quét pageSize=300
         const maxPages = aggTotal > 0 ? 3 : 100;
         const pSize = aggTotal > 0 ? 100 : 300;
         for (let p = 0; p < maxPages; p++) {
@@ -3453,7 +3477,8 @@
           const r = await fetch(url, { headers: { "Authorization": `Bearer ${token}` } });
           const j = await r.json();
           if (!r.ok) throw new Error(j.error?.message || j.error || "Không tải được lịch");
-          all = [...all, ...((j.documents || []).map(parseFirestoreMomentDoc))];
+          const batch = (j.documents || []).map(parseFirestoreMomentDoc).filter((m) => !m.user || m.user === state.session.uid);
+          all = [...all, ...batch];
           $("calTotalCount").textContent = String(aggTotal > 0 ? aggTotal : all.length);
           if (p === 0) {
             state.calMoments = all;
