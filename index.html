@@ -1860,8 +1860,8 @@
         <div id="chatReplyTitle" style="font-size:15px;font-weight:800;">Trò chuyện</div>
         <button id="btnCloseChatReply" class="btn-secondary">Đóng</button>
       </div>
-      <div id="chatReplyBody" class="card-box" style="display:flex;flex-direction:column;gap:8px;font-size:13px;"></div>
-      <div style="display:flex;gap:8px;">
+      <div id="chatReplyBody" class="card-box" style="display:flex;flex-direction:column;gap:8px;font-size:13px;max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;"></div>
+      <div id="chatReplyInputRow" style="display:flex;gap:8px;flex-shrink:0;">
         <input id="chatReplyInput" class="field-input" placeholder="Nhập tin nhắn trả lời..." style="flex:1;" />
         <button id="btnSendChatReply" class="btn-primary" style="width:auto;padding:0 18px;">Gửi</button>
       </div>
@@ -3595,22 +3595,49 @@
       return `${Math.floor(diff / 86400)}ng`;
     }
 
+    function renderChatBubbles(items, friendNameFallback = "Bạn bè") {
+      if (!items.length) {
+        return `<div style="text-align:center;color:var(--muted);padding:16px;">Chưa có tin nhắn nào.</div>`;
+      }
+      return items.map((m) => {
+        const isMe = m.sender === state.session.uid;
+        const align = isMe ? "flex-end" : "flex-start";
+        const bg = isMe ? "rgba(245, 184, 0, 0.22)" : "rgba(255, 255, 255, 0.08)";
+        const border = isMe ? "rgba(245, 184, 0, 0.42)" : "rgba(255, 255, 255, 0.12)";
+        const senderLabel = isMe ? "Bạn" : (m.senderName || state.friendMap[m.sender]?.name || friendNameFallback);
+        const tLabel = m.createdAt ? formatRelTime(m.createdAt) : "";
+        return `<div style="display:flex;flex-direction:column;align-items:${align};max-width:100%;">
+          <div style="font-size:10px;color:var(--muted);margin:0 4px 3px;">${senderLabel}${tLabel ? ` • ${tLabel}` : ""}</div>
+          <div style="max-width:82%;padding:8px 12px;border-radius:16px;background:${bg};border:1px solid ${border};word-break:break-word;">
+            ${m.thumbnailUrl ? `<img src="${m.thumbnailUrl}" alt="img" style="width:140px;max-width:100%;border-radius:10px;display:block;margin-bottom:${m.body ? "6px" : "0"};object-fit:cover;" />` : ""}
+            ${m.body ? `<div style="font-size:13px;line-height:1.4;color:#fff;">${m.body}</div>` : (!m.thumbnailUrl ? `<div style="font-size:12px;color:var(--muted);font-style:italic;">(Khoảnh khắc)</div>` : "")}
+          </div>
+        </div>`;
+      }).join("");
+    }
+
     async function loadChatGroups() {
       const box = $("chatListContainer");
       box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:26px;">Đang tải danh sách nhóm...</div>`;
       try {
         const res = await callRpc("getGroupsState", { last_fetched_at: 0, current_group_ids: [] });
         const d = res?.result?.data || res?.data || res?.result || {};
-        const groups = d.groups || d.group_chats || d.updated_groups || [];
+        let groups = d.groups || d.group_chats || d.updated_groups || d.new_groups || [];
+        if (!Array.isArray(groups) && typeof groups === "object") groups = Object.values(groups);
         const ids = d.current_group_ids || [];
-        state.groupList = groups.length ? groups : ids.map((id) => ({ id, name: `Nhóm ${String(id).slice(0, 8)}` }));
+        state.groupList = groups.length
+          ? groups
+          : ids.map((id, idx) => ({ id, name: `Nhóm #${idx + 1} (${String(id).slice(-4)})` }));
         if (!state.groupList.length) {
           box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:26px;">Bạn chưa tham gia nhóm nào.</div>`;
           return;
         }
         box.innerHTML = state.groupList.map((g, idx) => {
           const gid = g.id || g.group_id || "";
-          const gname = g.name || g.title || `Nhóm ${String(gid).slice(0, 8)}`;
+          const memberNames = (g.members || g.member_uids || [])
+            .map((uid) => (typeof uid === "string" ? (state.friendMap[uid]?.name || "") : (uid?.name || "")))
+            .filter(Boolean);
+          const gname = g.name || g.title || (memberNames.length ? memberNames.slice(0, 3).join(", ") : `Nhóm #${idx + 1} (${String(gid).slice(-4)})`);
           const count = (g.members || g.member_uids || []).length;
           return `<div class="chat-row group-row" data-gidx="${idx}">
             <div class="chat-avt">👥</div>
@@ -3622,32 +3649,45 @@
         }).join("");
         box.querySelectorAll(".group-row").forEach((row) => {
           row.addEventListener("click", async () => {
-            const g = state.groupList[parseInt(row.dataset.gidx, 10)];
+            const idx = parseInt(row.dataset.gidx, 10);
+            const g = state.groupList[idx];
             const gid = g?.id || g?.group_id;
             if (!gid) return;
-            $("chatReplyTitle").textContent = g.name || g.title || "Tin nhắn nhóm";
+            state.activeChat = null;
+            $("chatReplyInputRow").style.display = "none";
+            $("chatReplyTitle").textContent = g.name || g.title || `Nhóm #${idx + 1}`;
             $("chatReplyBody").innerHTML = `<div style="text-align:center;color:var(--muted);padding:16px;">Đang tải tin nhắn nhóm...</div>`;
             $("chatReplySheet").classList.add("open");
             try {
               const mRes = await callRpc("getGroupMessages", {
                 group_id: gid,
-                limit: { "@type": "type.googleapis.com/google.protobuf.Int64Value", value: "20" },
+                limit: { "@type": "type.googleapis.com/google.protobuf.Int64Value", value: "25" },
                 client_cache_options: { current_messages: [] }
               });
-              const msgs = mRes?.result?.data?.messages || mRes?.data?.messages || [];
-              if (!msgs.length) {
+              const dMsg = mRes?.result?.data || mRes?.data || mRes?.result || {};
+              const rawMsgs = dMsg.messages || dMsg.group_messages || dMsg.items || [];
+              if (!rawMsgs.length) {
                 $("chatReplyBody").innerHTML = `<div style="text-align:center;color:var(--muted);padding:14px;">Chưa có tin nhắn nào trong nhóm này.</div>`;
                 return;
               }
-              $("chatReplyBody").innerHTML = msgs.slice(0, 12).map((msg) => {
-                const suid = msg.sender_uid || msg.sender || "";
-                const sname = suid === state.session.uid ? "Bạn" : (state.friendMap[suid]?.name || suid.slice(0, 8) || "Thành viên");
-                const txt = msg.body || msg.text || "(Ảnh/Khoảnh khắc)";
-                return `<div style="padding:6px 8px;border-radius:10px;background:rgba(255,255,255,0.05);">
-                  <div style="font-size:11px;color:var(--gold);font-weight:700;">${sname}</div>
-                  <div style="font-size:13px;color:#fff;margin-top:2px;">${txt}</div>
-                </div>`;
-              }).join("");
+              const parsed = rawMsgs.slice(0, 20).map((raw) => {
+                const msg = raw?.message || raw?.data || raw || {};
+                const suid = msg.sender_uid || msg.sender || msg.sender_id || msg.user_uid || msg.user_id || msg.uid || msg.author_uid || msg.from_uid || msg.moment?.user || "";
+                const txt = msg.body || msg.text || msg.content || msg.msg || msg.caption || msg.moment?.caption || "";
+                const thumb = replaceFirebaseWithCDN(msg.thumbnail_url || msg.image_url || msg.media_url || msg.moment?.thumbnail_url || msg.moment?.image_url || "");
+                const tsRaw = msg.created_at || msg.sent_at || msg.timestamp || msg.date;
+                const tsSec = typeof tsRaw === "number" ? (tsRaw > 1e12 ? Math.floor(tsRaw / 1000) : tsRaw) : (tsRaw?._seconds || (tsRaw ? Math.floor(new Date(tsRaw).getTime() / 1000) : 0));
+                return {
+                  sender: suid,
+                  senderName: msg.sender_name || msg.author_name || state.friendMap[suid]?.name || (suid ? suid.slice(0, 8) : "Thành viên"),
+                  body: txt,
+                  thumbnailUrl: thumb,
+                  createdAt: tsSec
+                };
+              });
+              parsed.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+              $("chatReplyBody").innerHTML = renderChatBubbles(parsed, "Thành viên");
+              $("chatReplyBody").scrollTop = $("chatReplyBody").scrollHeight;
             } catch (err) {
               $("chatReplyBody").innerHTML = `<div style="color:var(--danger);font-size:12px;">Không tải được tin nhóm: ${formatErr(err)}</div>`;
             }
@@ -3703,23 +3743,44 @@
       }).join("");
 
       box.querySelectorAll(".chat-row").forEach((row) => {
-        row.addEventListener("click", () => {
+        row.addEventListener("click", async () => {
           const c = state.chatList[parseInt(row.dataset.cidx, 10)];
           if (!c) return;
           state.activeChat = c;
           const name = state.friendMap[c.withUser]?.name || c.withUser.slice(0, 8);
+          $("chatReplyInputRow").style.display = "flex";
           $("chatReplyTitle").textContent = name;
-          const lm = c.latestMessage;
-          $("chatReplyBody").innerHTML = `
-            <div style="display:flex;gap:10px;align-items:center;">
-              ${lm?.thumbnailUrl ? `<img src="${lm.thumbnailUrl}" alt="thumb" style="width:68px;height:68px;border-radius:14px;object-fit:cover;" />` : ""}
-              <div style="flex:1;">
-                <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">${lm?.sender === state.session.uid ? "Bạn" : name} • ${formatRelTime(lm?.createdAt || c.lastUpdated)}</div>
-                <div style="font-size:14px;font-weight:600;color:#fff;word-break:break-word;">${lm?.body || "(Phản hồi ảnh)"}</div>
-              </div>
-            </div>`;
           $("chatReplyInput").value = "";
+          $("chatReplyBody").innerHTML = `<div style="text-align:center;color:var(--muted);padding:16px;">Đang tải lịch sử tin nhắn...</div>`;
           $("chatReplySheet").classList.add("open");
+
+          try {
+            const token = await ensureValidToken();
+            const mUrl = `${WORKER_URL}/firestore/users/${state.session.uid}/conversations/${c.uid}/messages?pageSize=25&orderBy=${encodeURIComponent("created_at desc")}`;
+            const mRes = await fetch(mUrl, { headers: { "Authorization": `Bearer ${token}` } });
+            const mJson = await mRes.json();
+            const docs = mRes.ok ? (mJson.documents || []) : [];
+            if (docs.length) {
+              const items = docs.map((doc) => {
+                const p = parseFirestoreMomentDoc(doc);
+                const ts = p.created_at?._seconds || (p.created_at ? Math.floor(new Date(p.created_at).getTime() / 1000) : 0);
+                return {
+                  sender: p.sender || "",
+                  body: p.body || p.text || "",
+                  thumbnailUrl: replaceFirebaseWithCDN(p.thumbnail_url || p.image_url || ""),
+                  createdAt: ts
+                };
+              }).reverse();
+              $("chatReplyBody").innerHTML = renderChatBubbles(items, name);
+              $("chatReplyBody").scrollTop = $("chatReplyBody").scrollHeight;
+              return;
+            }
+          } catch {}
+
+          const lm = c.latestMessage;
+          $("chatReplyBody").innerHTML = lm
+            ? renderChatBubbles([{ sender: lm.sender, body: lm.body, thumbnailUrl: lm.thumbnailUrl, createdAt: lm.createdAt || c.lastUpdated }], name)
+            : `<div style="text-align:center;color:var(--muted);padding:16px;">Chưa có tin nhắn nào.</div>`;
         });
       });
     }
