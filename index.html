@@ -752,6 +752,83 @@
       font-size: 13px;
       font-weight: 700;
     }
+    .flex-launch-btn {
+      border: 1px solid rgba(255, 210, 95, 0.55);
+      background: linear-gradient(135deg, rgba(255, 210, 95, 0.24), rgba(251, 146, 60, 0.22));
+      color: #FFE8A3;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 6px 20px rgba(255, 193, 7, 0.16);
+      transition: transform 0.15s var(--spring);
+    }
+    .flex-launch-btn:active { transform: scale(0.96); }
+    .flex-tabs-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .flex-tab-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid transparent;
+      border-radius: 16px;
+      padding: 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      transition: all 0.16s ease;
+    }
+    .flex-tab-btn.active {
+      border-color: var(--gold);
+      background: rgba(255, 210, 95, 0.12);
+      color: #FFF3C4;
+    }
+    .flex-tab-btn canvas {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 11px;
+      display: block;
+    }
+    .flex-canvas-wrap {
+      width: 100%;
+      max-width: 360px;
+      margin: 0 auto;
+      aspect-ratio: 1;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      background: #14100B;
+    }
+    .flex-canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .flex-send-cta {
+      width: 100%;
+      border: none;
+      border-radius: 18px;
+      padding: 13px 18px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #111;
+      background: linear-gradient(90deg, #5EEAD4, #93C5FD, #F472B6);
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(147, 197, 253, 0.25);
+      transition: transform 0.14s var(--spring);
+    }
+    .flex-send-cta:active { transform: scale(0.98); }
 
     /* Chat Inbox */
     .chat-row {
@@ -1628,6 +1705,9 @@
             <span>🔥 chuỗi <span id="calStreakCount">0</span> ngày</span>
           </div>
         </div>
+        <div style="text-align:center;margin-bottom:12px;">
+          <button id="btnOpenFlexStudio" class="flex-launch-btn">✨ Tạo thẻ khoe chuỗi &amp; Lockets</button>
+        </div>
         <div class="card-box" style="display:flex;flex-direction:column;gap:8px;">
           <div style="font-size:13px;font-weight:800;">Phục hồi chuỗi ngày lỡ</div>
           <div style="display:flex;gap:8px;">
@@ -1800,6 +1880,44 @@
     </div>
   </div>
 
+  <!-- BOTTOM SHEET: FLEX CARDS STUDIO -->
+  <div id="flexCardSheet" class="sheet-backdrop">
+    <div class="sheet-panel" style="gap:12px;">
+      <div class="sheet-handle"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:16px;font-weight:800;">✨ Thẻ Khoe Thành Tích</span>
+        <button id="btnCloseFlexSheet" class="btn-secondary">Đóng</button>
+      </div>
+      <div class="flex-tabs-row">
+        <button id="flexTab0" class="flex-tab-btn active" data-idx="0">
+          <canvas id="flexThumb0" width="220" height="220"></canvas>
+          <span>Số Lockets</span>
+        </button>
+        <button id="flexTab1" class="flex-tab-btn" data-idx="1">
+          <canvas id="flexThumb1" width="220" height="220"></canvas>
+          <span>Chuỗi ngày</span>
+        </button>
+        <button id="flexTab2" class="flex-tab-btn" data-idx="2">
+          <canvas id="flexThumb2" width="220" height="220"></canvas>
+          <span>Thẻ tổng hợp</span>
+        </button>
+      </div>
+      <div class="flex-canvas-wrap">
+        <canvas id="flexMainCanvas" width="1080" height="1080"></canvas>
+      </div>
+      <div id="flexJoinDateRow" style="display:none;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,0.06);padding:8px 12px;border-radius:14px;">
+        <span style="font-size:12px;font-weight:700;color:var(--muted);">📅 Ngày tham gia:</span>
+        <input id="flexJoinDateInput" type="date" class="field-input" style="padding:6px 10px;font-size:12px;width:auto;" />
+      </div>
+      <button id="btnFlexSend" class="flex-send-cta">Gửi lên Locket...</button>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+        <button id="btnFlexDownload" class="btn-secondary" style="justify-content:center;">📥 Tải về</button>
+        <button id="btnFlexShuffle" class="btn-secondary" style="justify-content:center;">🔀 Đổi ảnh</button>
+        <button id="btnFlexPalette" class="btn-secondary" style="justify-content:center;">🎨 Đổi màu</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const WORKER_URL = "https://weathered-wave-12cc.noobnopro2007.workers.dev";
     const ADMIN_PIN = "dzvcl";
@@ -1899,6 +2017,12 @@
       calYear: new Date().getFullYear(),
       calMonth: new Date().getMonth() + 1,
       calMoments: [],
+      calStreak: 0,
+      flexCardIdx: 0,
+      flexPaletteIdx: 0,
+      flexPhotoOffset: 0,
+      flexJoinDate: "",
+      flexImgCache: {},
       chatList: [],
       activeChat: null,
       viewerMoment: null,
@@ -3267,6 +3391,15 @@
           if (!pageTok) break;
         }
         state.calMoments = all;
+        state.calStreak = streakVal;
+        if (!state.flexJoinDate && all.length) {
+          let minSec = Infinity;
+          all.forEach((m) => { const s = m?.date?._seconds; if (s && s < minSec) minSec = s; });
+          if (minSec < Infinity) {
+            state.flexJoinDate = new Date((minSec + 7 * 3600) * 1000).toISOString().slice(0, 10);
+            if ($("flexJoinDateInput")) $("flexJoinDateInput").value = state.flexJoinDate;
+          }
+        }
         $("calTotalCount").textContent = String(all.length);
         $("calStreakCount").textContent = String(streakVal);
         renderCalendarMonth();
@@ -4203,6 +4336,547 @@
     // =========================================================================
     // EVENT BINDINGS & BOOT
     // =========================================================================
+    // =========================================================================
+    // FLEX CARDS STUDIO (PUFFY 3D UI-ROUNDED + APPLE 3D EMOJI + POLAROIDS)
+    // =========================================================================
+    const FLEX_PALETTES = [
+      {
+        name: "Đen Vàng Gold",
+        bg1: "#2A2013", bg2: "#120D08",
+        numTop: "#FFF7C2", numMid: "#FFD43B", numBot: "#F59F00",
+        numExtrude: "#8C4A00", numStroke: "#FFFDF2", numGlow: "rgba(255, 208, 64, 0.55)",
+        c3Bg1: "#FFFDF5", c3Bg2: "#FEF0C7", c3Aura: "rgba(251, 146, 60, 0.34)",
+        c3PillBg: "rgba(255, 255, 255, 0.88)", c3PillBorder: "#B45309", c3Text: "#451A03"
+      },
+      {
+        name: "Dâu Sữa Pastel",
+        bg1: "#3B1528", bg2: "#180812",
+        numTop: "#FFE4F2", numMid: "#FF85C0", numBot: "#EB2F96",
+        numExtrude: "#780650", numStroke: "#FFF5FA", numGlow: "rgba(255, 133, 192, 0.55)",
+        c3Bg1: "#FFF5F8", c3Bg2: "#FFD6E7", c3Aura: "rgba(244, 114, 182, 0.32)",
+        c3PillBg: "rgba(255, 255, 255, 0.90)", c3PillBorder: "#9D174D", c3Text: "#500724"
+      },
+      {
+        name: "Matcha Bơ Tươi",
+        bg1: "#182E1E", bg2: "#0A170E",
+        numTop: "#F4FCE3", numMid: "#A9E34B", numBot: "#5C940D",
+        numExtrude: "#2B4A04", numStroke: "#F9FFF0", numGlow: "rgba(169, 227, 75, 0.50)",
+        c3Bg1: "#F7FEE7", c3Bg2: "#D9F99D", c3Aura: "rgba(132, 204, 22, 0.28)",
+        c3PillBg: "rgba(255, 255, 255, 0.90)", c3PillBorder: "#3F6212", c3Text: "#1A2E05"
+      }
+    ];
+
+    function loadFlexCorsImage(rawUrl) {
+      if (!rawUrl) return Promise.resolve(null);
+      if (state.flexImgCache[rawUrl] !== undefined) return Promise.resolve(state.flexImgCache[rawUrl]);
+      const tryUrls = [rawUrl];
+      if (rawUrl.includes("cdn.locketcamera.com")) {
+        tryUrls.push(rawUrl.replace("https://cdn.locketcamera.com", "https://firebasestorage.googleapis.com"));
+      }
+      return (async () => {
+        for (const u of tryUrls) {
+          const loaded = await new Promise((resolve) => {
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            const t = setTimeout(() => resolve(null), 4000);
+            img.onload = () => { clearTimeout(t); resolve(img); };
+            img.onerror = () => { clearTimeout(t); resolve(null); };
+            img.src = u;
+          });
+          if (loaded) { state.flexImgCache[rawUrl] = loaded; return loaded; }
+        }
+        state.flexImgCache[rawUrl] = null;
+        return null;
+      })();
+    }
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function drawPuffy3DNumber(ctx, text, cx, cy, fontSize, pal) {
+      ctx.save();
+      ctx.font = `900 ${fontSize}px ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+
+      // 1. Soft outer glow
+      ctx.shadowColor = pal.numGlow;
+      ctx.shadowBlur = Math.round(fontSize * 0.22);
+      ctx.fillStyle = pal.numExtrude;
+      ctx.fillText(text, cx, cy + fontSize * 0.05);
+      ctx.shadowBlur = 0;
+
+      // 2. Smooth 3D extrusion stack
+      const depth = Math.max(8, Math.round(fontSize * 0.065));
+      ctx.strokeStyle = pal.numExtrude;
+      ctx.lineWidth = fontSize * 0.12;
+      for (let i = depth; i >= 1; i--) {
+        ctx.strokeText(text, cx, cy + i * 1.4);
+      }
+
+      // 3. Thick puffy sticker border
+      ctx.lineWidth = fontSize * 0.11;
+      ctx.strokeStyle = pal.numStroke;
+      ctx.strokeText(text, cx, cy);
+
+      // 4. Vibrant glossy gradient fill
+      const g = ctx.createLinearGradient(cx, cy - fontSize * 0.5, cx, cy + fontSize * 0.5);
+      g.addColorStop(0, pal.numTop);
+      g.addColorStop(0.48, pal.numMid);
+      g.addColorStop(1, pal.numBot);
+      ctx.fillStyle = g;
+      ctx.fillText(text, cx, cy);
+
+      // 5. Specular top sheen highlight
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - fontSize * 2.2, cy - fontSize * 0.55, fontSize * 4.4, fontSize * 0.46);
+      ctx.clip();
+      const sheen = ctx.createLinearGradient(cx, cy - fontSize * 0.5, cx, cy - fontSize * 0.05);
+      sheen.addColorStop(0, "rgba(255,255,255,0.48)");
+      sheen.addColorStop(1, "rgba(255,255,255,0.0)");
+      ctx.fillStyle = sheen;
+      ctx.fillText(text, cx, cy);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawPolaroidThumb(ctx, img, cx, cy, w, h, angleDeg, fallbackEmoji) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((angleDeg * Math.PI) / 180);
+
+      // Drop shadow
+      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 12;
+
+      // White polaroid frame
+      ctx.fillStyle = "#FFFFFF";
+      roundRectPath(ctx, -w / 2, -h / 2, w, h, 22);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+
+      // Inner photo area
+      const pad = Math.round(w * 0.068);
+      const botPad = Math.round(h * 0.18);
+      const iw = w - pad * 2;
+      const ih = h - pad - botPad;
+      const ix = -w / 2 + pad;
+      const iy = -h / 2 + pad;
+
+      ctx.save();
+      roundRectPath(ctx, ix, iy, iw, ih, 12);
+      ctx.clip();
+      if (img && img.width && img.height) {
+        const scale = Math.max(iw / img.width, ih / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, ix + (iw - dw) / 2, iy + (ih - dh) / 2, dw, dh);
+      } else {
+        const fg = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih);
+        fg.addColorStop(0, "#FEF3C7");
+        fg.addColorStop(1, "#FDE68A");
+        ctx.fillStyle = fg;
+        ctx.fillRect(ix, iy, iw, ih);
+        ctx.font = `${Math.round(iw * 0.42)}px "Apple Color Emoji", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(fallbackEmoji || "📸", ix + iw / 2, iy + ih / 2);
+      }
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawUserTopPill(ctx, name, cx, cy, darkMode = true) {
+      ctx.save();
+      ctx.font = '800 30px ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif';
+      const label = `💛  ${name || "Locket Gold"}`;
+      const tw = ctx.measureText(label).width;
+      const pw = Math.min(620, tw + 58);
+      const ph = 58;
+      ctx.fillStyle = darkMode ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.85)";
+      ctx.strokeStyle = darkMode ? "rgba(255,255,255,0.22)" : "rgba(180,83,9,0.28)";
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, cx - pw / 2, cy - ph / 2, pw, ph, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = darkMode ? "#FFFDF7" : "#451A03";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, cx, cy + 1);
+      ctx.restore();
+    }
+
+    function drawMiniCalendarWidget(ctx, cx, cy, w, h, streakCount) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.shadowColor = "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 28;
+      ctx.shadowOffsetY = 12;
+
+      // White card body
+      ctx.fillStyle = "#FFFDF9";
+      roundRectPath(ctx, -w / 2, -h / 2, w, h, 30);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+
+      // Red top header
+      ctx.save();
+      roundRectPath(ctx, -w / 2, -h / 2, w, h, 30);
+      ctx.clip();
+      const hg = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, -h / 2 + 56);
+      hg.addColorStop(0, "#EF4444");
+      hg.addColorStop(1, "#DC2626");
+      ctx.fillStyle = hg;
+      ctx.fillRect(-w / 2, -h / 2, w, 58);
+      ctx.restore();
+
+      // Calendar rings
+      ctx.fillStyle = "#E5E7EB";
+      roundRectPath(ctx, -w * 0.25 - 10, -h / 2 - 12, 20, 32, 10);
+      ctx.fill();
+      roundRectPath(ctx, w * 0.25 - 10, -h / 2 - 12, 20, 32, 10);
+      ctx.fill();
+
+      // Grid of ✅ and 🔥
+      const cols = 5, rows = 3;
+      const cellW = (w - 48) / cols;
+      const cellH = (h - 76) / rows;
+      const startX = -w / 2 + 24 + cellW / 2;
+      const startY = -h / 2 + 68 + cellH / 2;
+      ctx.font = '32px "Apple Color Emoji", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const totalCells = cols * rows;
+      const activeStreak = Math.min(totalCells, Math.max(1, streakCount || 1));
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const idx = r * cols + c;
+          const px = startX + c * cellW;
+          const py = startY + r * cellH;
+          if (idx === totalCells - 3) {
+            ctx.fillText("🔥", px, py);
+          } else if (idx >= totalCells - activeStreak - 1) {
+            ctx.fillText("✅", px, py);
+          } else {
+            ctx.fillStyle = "#FED7AA";
+            ctx.beginPath();
+            ctx.arc(px, py, 8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    async function renderFlexCardToCanvas(canvas, cardIdx, paletteIdx) {
+      const size = 1080;
+      const ctx = canvas.getContext("2d");
+      const scale = canvas.width / size;
+      ctx.save();
+      ctx.scale(scale, scale);
+
+      const pal = FLEX_PALETTES[paletteIdx % FLEX_PALETTES.length];
+      const totalCount = state.calMoments.length || 0;
+      const streakCount = state.calStreak || 0;
+      const displayName = state.session?.displayName || "Bạn";
+
+      // Pick 5 shuffled photos from calMoments
+      const pool = state.calMoments.map((m) => replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || "")).filter(Boolean);
+      const pickedUrls = [];
+      for (let i = 0; i < 5; i++) {
+        if (pool.length) pickedUrls.push(pool[(state.flexPhotoOffset + i * 3) % pool.length]);
+        else pickedUrls.push("");
+      }
+      const imgs = await Promise.all(pickedUrls.map((u) => loadFlexCorsImage(u)));
+
+      if (cardIdx === 0) {
+        // === CARD 1: SỐ LOCKETS ===
+        const bg = ctx.createRadialGradient(540, 480, 80, 540, 540, 820);
+        bg.addColorStop(0, pal.bg1);
+        bg.addColorStop(1, pal.bg2);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, size, size);
+
+        // Soft bokeh glow
+        const aura = ctx.createRadialGradient(540, 460, 40, 540, 460, 380);
+        aura.addColorStop(0, pal.numGlow);
+        aura.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = aura;
+        ctx.fillRect(0, 0, size, size);
+
+        // 4 Polaroids framing the center
+        drawPolaroidThumb(ctx, imgs[0], 175, 290, 230, 265, -13, "✨");
+        drawPolaroidThumb(ctx, imgs[1], 905, 315, 230, 265, 12, "📸");
+        drawPolaroidThumb(ctx, imgs[2], 185, 815, 245, 280, 9, "💛");
+        drawPolaroidThumb(ctx, imgs[3], 895, 805, 245, 280, -11, "🥳");
+
+        drawUserTopPill(ctx, displayName, 540, 102, true);
+
+        // Giant puffy 3D number
+        const numStr = String(totalCount);
+        const fSize = numStr.length >= 4 ? 225 : 275;
+        drawPuffy3DNumber(ctx, numStr, 540, 445, fSize, pal);
+
+        // Subtitle
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = 'italic 700 42px ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.fillText("ảnh đã chụp trên", 540, 622);
+
+        ctx.font = '900 84px ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.shadowColor = pal.numGlow;
+        ctx.shadowBlur = 24;
+        ctx.fillStyle = pal.numMid;
+        ctx.fillText("Locket 💛", 540, 710);
+        ctx.restore();
+
+        // Native Apple 3D Emoji stickers
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = '106px "Apple Color Emoji", sans-serif';
+        ctx.translate(820, 185); ctx.rotate(0.18); ctx.fillText("📸", 0, 0); ctx.rotate(-0.18); ctx.translate(-820, -185);
+        ctx.font = '56px "Apple Color Emoji", sans-serif';
+        ctx.fillText("✨", 265, 165);
+        ctx.fillText("✨", 875, 555);
+        ctx.font = '112px "Apple Color Emoji", sans-serif';
+        ctx.fillText("🥳", 540, 905);
+        ctx.restore();
+
+      } else if (cardIdx === 1) {
+        // === CARD 2: CHUỖI NGÀY ===
+        const bg = ctx.createRadialGradient(540, 430, 60, 540, 540, 820);
+        bg.addColorStop(0, "#6E1E0B");
+        bg.addColorStop(0.55, "#330D05");
+        bg.addColorStop(1, "#140502");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, size, size);
+
+        // Warm glowing ember aura behind number
+        const ember = ctx.createRadialGradient(540, 420, 30, 540, 420, 340);
+        ember.addColorStop(0, "rgba(255, 159, 28, 0.55)");
+        ember.addColorStop(0.55, "rgba(239, 68, 68, 0.22)");
+        ember.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = ember;
+        ctx.fillRect(0, 0, size, size);
+
+        // 4 Polaroids on sides
+        drawPolaroidThumb(ctx, imgs[0], 165, 340, 215, 250, -11, "🔥");
+        drawPolaroidThumb(ctx, imgs[1], 915, 340, 215, 250, 11, "📸");
+        drawPolaroidThumb(ctx, imgs[2], 165, 815, 225, 260, 8, "💛");
+        drawPolaroidThumb(ctx, imgs[3], 915, 815, 225, 260, -8, "✨");
+
+        drawUserTopPill(ctx, displayName, 540, 94, true);
+
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = '800 44px ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillStyle = "#FFF7ED";
+        ctx.shadowColor = "rgba(0,0,0,0.45)";
+        ctx.shadowBlur = 12;
+        ctx.fillText("Chuỗi ngày giữ lửa", 540, 178);
+        ctx.restore();
+
+        // Big Apple 3D Flame backdrop + Crown on top-right
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = '250px "Apple Color Emoji", sans-serif';
+        ctx.globalAlpha = 0.34;
+        ctx.fillText("🔥", 540, 370);
+        ctx.globalAlpha = 1;
+        ctx.restore();
+
+        // Giant puffy 3D streak number
+        const streakPal = {
+          numTop: "#FFF3BF", numMid: "#FF922B", numBot: "#E8590C",
+          numExtrude: "#7C2D12", numStroke: "#FFF7ED", numGlow: "rgba(255, 146, 43, 0.70)"
+        };
+        const stStr = String(streakCount);
+        drawPuffy3DNumber(ctx, stStr, 540, 395, stStr.length >= 3 ? 215 : 260, streakPal);
+
+        // Playful tilted 👑 on top-right of number
+        ctx.save();
+        ctx.translate(645, 265);
+        ctx.rotate(0.24);
+        ctx.font = '96px "Apple Color Emoji", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("👑", 0, 0);
+        ctx.restore();
+
+        // Glossy Ribbon Pill
+        ctx.save();
+        const rW = 470, rH = 74;
+        const rg = ctx.createLinearGradient(540 - rW / 2, 560, 540 + rW / 2, 634);
+        rg.addColorStop(0, "#EA580C");
+        rg.addColorStop(0.5, "#DC2626");
+        rg.addColorStop(1, "#EA580C");
+        ctx.fillStyle = rg;
+        ctx.strokeStyle = "#FDE047";
+        ctx.lineWidth = 4;
+        roundRectPath(ctx, 540 - rW / 2, 558, rW, rH, 999);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '800 36px ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillStyle = "#FFFBEB";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("ngày liên tục  🔥", 540, 596);
+        ctx.restore();
+
+        // Cute Mini Calendar Widget at bottom center
+        drawMiniCalendarWidget(ctx, 540, 840, 355, 275, streakCount);
+
+        // Cute flanking emojis
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = '96px "Apple Color Emoji", sans-serif';
+        ctx.fillText("📸", 300, 920);
+        ctx.fillText("🔥", 785, 920);
+        ctx.font = '50px "Apple Color Emoji", sans-serif';
+        ctx.fillText("✨", 295, 640);
+        ctx.fillText("✨", 790, 640);
+        ctx.restore();
+
+      } else {
+        // === CARD 3: THẺ TỔNG HỢP ===
+        const bg = ctx.createLinearGradient(0, 0, 0, size);
+        bg.addColorStop(0, pal.c3Bg1);
+        bg.addColorStop(1, pal.c3Bg2);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, size, size);
+
+        // Soft organic radial glow aura (no jagged polygon flames!)
+        const aura1 = ctx.createRadialGradient(540, 580, 40, 540, 580, 480);
+        aura1.addColorStop(0, pal.c3Aura);
+        aura1.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = aura1;
+        ctx.fillRect(0, 0, size, size);
+
+        // Top glowing heart
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = pal.numGlow;
+        ctx.shadowBlur = 32;
+        ctx.font = '145px "Apple Color Emoji", sans-serif';
+        ctx.fillText("💛", 540, 155);
+        ctx.restore();
+
+        // Puffy user name
+        drawPuffy3DNumber(ctx, displayName, 540, 295, displayName.length > 14 ? 72 : 90, {
+          numTop: pal.numMid, numMid: pal.numBot, numBot: pal.c3PillBorder,
+          numExtrude: pal.c3Text, numStroke: "#FFFFFF", numGlow: "rgba(0,0,0,0.12)"
+        });
+
+        // 3 Clean Stat Pills
+        const joinRaw = state.flexJoinDate || "2024-01-01";
+        const jp = joinRaw.split("-");
+        const joinDisplay = jp.length === 3 ? `${jp[2]}/${jp[1]}/${jp[0]}` : joinRaw;
+
+        const rows = [
+          { icon: "📸", big: String(totalCount), sub: "Lockets đã lưu giữ" },
+          { icon: "🔥", big: String(streakCount), sub: "ngày liên tục" },
+          { icon: "📅", big: joinDisplay, sub: "Ngày tham gia" }
+        ];
+        rows.forEach((row, idx) => {
+          const pw = 740, ph = 150;
+          const px = 540 - pw / 2;
+          const py = 405 + idx * 178;
+
+          ctx.save();
+          ctx.shadowColor = "rgba(0, 0, 0, 0.10)";
+          ctx.shadowBlur = 20;
+          ctx.shadowOffsetY = 8;
+          ctx.fillStyle = pal.c3PillBg;
+          ctx.strokeStyle = pal.c3PillBorder;
+          ctx.lineWidth = 4;
+          roundRectPath(ctx, px, py, pw, ph, 999);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.stroke();
+
+          // Left emoji
+          ctx.font = '76px "Apple Color Emoji", sans-serif';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(row.icon, px + 102, py + ph / 2 + 2);
+
+          // Right stats
+          ctx.fillStyle = pal.c3Text;
+          ctx.font = `900 ${idx === 2 ? 48 : 58}px ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif`;
+          ctx.fillText(row.big, 540 + 36, py + 56);
+
+          ctx.font = '700 28px ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.globalAlpha = 0.78;
+          ctx.fillText(row.sub, 540 + 36, py + 108);
+          ctx.restore();
+        });
+
+        // Floating sparkles
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = '58px "Apple Color Emoji", sans-serif';
+        ctx.fillText("✨", 150, 210);
+        ctx.fillText("✨", 930, 210);
+        ctx.fillText("✨", 130, 880);
+        ctx.fillText("🔥", 940, 860);
+        ctx.font = '700 24px ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillStyle = pal.c3Text;
+        ctx.globalAlpha = 0.52;
+        ctx.fillText("Locket Gold • Share Edition", 540, 1005);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    async function refreshFlexStudio(renderThumbs = true) {
+      $("flexJoinDateRow").style.display = state.flexCardIdx === 2 ? "flex" : "none";
+      document.querySelectorAll(".flex-tab-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.idx) === state.flexCardIdx);
+      });
+      await renderFlexCardToCanvas($("flexMainCanvas"), state.flexCardIdx, state.flexPaletteIdx);
+      if (renderThumbs) {
+        await Promise.all([
+          renderFlexCardToCanvas($("flexThumb0"), 0, state.flexPaletteIdx),
+          renderFlexCardToCanvas($("flexThumb1"), 1, state.flexPaletteIdx),
+          renderFlexCardToCanvas($("flexThumb2"), 2, state.flexPaletteIdx)
+        ]);
+      }
+    }
+
+    async function openFlexStudio() {
+      if (!state.calMoments.length) {
+        showToast("Đang tải dữ liệu lịch & chuỗi ngày...");
+        await loadCalendarData();
+      }
+      $("flexCardSheet").classList.add("open");
+      await refreshFlexStudio(true);
+    }
+
     function bindEvents() {
       $("loginSubmitBtn").addEventListener("click", async () => {
         const email = $("loginEmail").value.trim(), pass = $("loginPass").value;
@@ -4543,6 +5217,56 @@
         try { localStorage.removeItem("locket_share_session_v1"); } catch {}
         state.session = null; stopCamera();
         $("loginScreen").classList.add("active");
+      });
+
+      $("btnOpenFlexStudio").addEventListener("click", openFlexStudio);
+      $("btnCloseFlexSheet").addEventListener("click", () => $("flexCardSheet").classList.remove("open"));
+      document.querySelectorAll(".flex-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.flexCardIdx = Number(btn.dataset.idx);
+          refreshFlexStudio(false);
+        });
+      });
+      $("flexJoinDateInput").addEventListener("change", (e) => {
+        state.flexJoinDate = e.target.value;
+        refreshFlexStudio(true);
+      });
+      $("btnFlexShuffle").addEventListener("click", () => {
+        state.flexPhotoOffset += 4;
+        refreshFlexStudio(true);
+        showToast("Đã đổi bộ ảnh mới!");
+      });
+      $("btnFlexPalette").addEventListener("click", () => {
+        state.flexPaletteIdx = (state.flexPaletteIdx + 1) % FLEX_PALETTES.length;
+        refreshFlexStudio(true);
+        showToast(`Đã đổi màu: ${FLEX_PALETTES[state.flexPaletteIdx].name}`);
+      });
+      $("btnFlexDownload").addEventListener("click", () => {
+        try {
+          $("flexMainCanvas").toBlob((blob) => {
+            if (!blob) return showToast("Không xuất được ảnh!");
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `locket_flex_${state.flexCardIdx + 1}.png`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+            showToast("Đã tải thẻ về máy!");
+          }, "image/png");
+        } catch (err) {
+          showToast("Lỗi xuất ảnh: " + err.message);
+        }
+      });
+      $("btnFlexSend").addEventListener("click", () => {
+        try {
+          $("flexMainCanvas").toBlob((blob) => {
+            if (!blob) return showToast("Không tạo được ảnh để gửi!");
+            $("flexCardSheet").classList.remove("open");
+            switchTab("cam");
+            enterSendStage(blob, false);
+          }, "image/jpeg", 0.94);
+        } catch (err) {
+          showToast("Lỗi gửi ảnh: " + err.message);
+        }
       });
 
       document.querySelectorAll(".sheet-backdrop").forEach((bd) => {
