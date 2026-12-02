@@ -2409,23 +2409,32 @@
       return null;
     }
 
+    let _refreshTokenLock = null;
     async function ensureValidToken(forceRefresh = false) {
       if (!state.session) throw new Error("Chưa đăng nhập");
       if (!forceRefresh && state.session.idToken && state.session.expiresAt && Date.now() < state.session.expiresAt - 120000) {
         return state.session.idToken;
       }
-      const res = await fetch(`${WORKER_URL}/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refreshToken: state.session.refreshToken })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.id_token) throw new Error("Phiên đăng nhập hết hạn, hãy đăng nhập lại.");
-      state.session.idToken = data.id_token;
-      state.session.refreshToken = data.refresh_token || state.session.refreshToken;
-      state.session.expiresAt = Date.now() + (parseInt(data.expires_in || "3600", 10) * 1000);
-      saveSession(state.session);
-      return state.session.idToken;
+      if (_refreshTokenLock) return _refreshTokenLock;
+      _refreshTokenLock = (async () => {
+        try {
+          const res = await fetch(`${WORKER_URL}/auth/refresh`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refreshToken: state.session.refreshToken })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.id_token) throw new Error("Phiên đăng nhập hết hạn, hãy đăng nhập lại.");
+          state.session.idToken = data.id_token;
+          state.session.refreshToken = data.refresh_token || state.session.refreshToken;
+          state.session.expiresAt = Date.now() + (parseInt(data.expires_in || "3600", 10) * 1000);
+          saveSession(state.session);
+          return state.session.idToken;
+        } finally {
+          _refreshTokenLock = null;
+        }
+      })();
+      return _refreshTokenLock;
     }
 
     function formatErr(err) {
@@ -2479,7 +2488,7 @@
     // =========================================================================
     // PROFILE & FRIENDS
     // =========================================================================
-    async function loadUserProfileAndFriends() {
+    async function loadUserProfileAndFriends(retried = false) {
       if (!state.clientDataSynced) {
         state.clientDataSynced = true;
         callRpc("setClientData", {
@@ -2527,7 +2536,14 @@
         state.friendMap = {};
         fetched.forEach((f) => { state.friendMap[f.uid] = f; });
         renderFriendsStrip();
-      } catch {}
+      } catch {
+        if (!retried) {
+          try {
+            await ensureValidToken(true);
+            return loadUserProfileAndFriends(true);
+          } catch {}
+        }
+      }
     }
 
     function renderFriendsStrip() {
@@ -3205,23 +3221,22 @@
       if (!txt && pid === "standard" && !ic) return null;
 
       if (pid === "gen_link") {
-        let rawUrl = (state.caption.linkUrl || "").trim();
-        if (!rawUrl && /^https?:\/\//i.test(txt)) rawUrl = txt;
+        let rawUrl = (state.caption.linkUrl || txt || "").trim();
         if (rawUrl && !/^https?:\/\//i.test(rawUrl)) rawUrl = "https://" + rawUrl;
-        const linkTitle = (txt && txt !== rawUrl) ? txt : (rawUrl.replace(/^https?:\/\//i, "").split("/")[0] || "Mở liên kết");
+        const finalLink = rawUrl || "https://locket.camera";
         const bgCols = (colors && colors.length >= 2) ? colors : ["#7B2CBF", "#9D4EDD"];
         return {
           overlay_type: "caption",
           overlay_id: "caption:link",
-          alt_text: linkTitle,
+          alt_text: finalLink,
           data: {
-            text: linkTitle,
+            text: finalLink,
             text_color: "#FFFFFFE6",
             type: "link",
             max_lines: maxLines,
             background: { colors: bgCols },
             icon: { type: "sf_symbol", data: "link", color: "#FFFFFFE6" },
-            payload: rawUrl ? { url: rawUrl } : {}
+            payload: {}
           }
         };
       }
@@ -5099,19 +5114,17 @@
         state.caption.icon = "🔗";
         state.caption.colors = ["#7B2CBF", "#9D4EDD"];
         state.caption.textColor = "#FFFFFF";
-        if (!state.caption.text) state.caption.text = "Mở liên kết";
+        state.caption.text = state.caption.linkUrl || "";
         updateCaptionPillUI();
         panel.innerHTML = `
-          <div style="font-size:12px;font-weight:800;color:#d0b3ff;">🔗 Gắn liên kết vào Caption (caption:link)</div>
-          <input id="dynLinkUrl" class="field-input" style="padding:8px 11px;font-size:13px;" placeholder="Dán đường dẫn (VD: https://tiktok.com/...)" value="${(state.caption.linkUrl || "").replace(/"/g, "&quot;")}" />
-          <input id="dynLinkTitle" class="field-input" style="padding:8px 11px;font-size:13px;" placeholder="Chữ hiển thị trên thẻ (VD: Xem ngay nè)" value="${(state.caption.text || "").replace(/"/g, "&quot;")}" />
+          <div style="font-size:12px;font-weight:800;color:#d0b3ff;">🔗 Dán liên kết cần gắn</div>
+          <input id="dynLinkUrl" class="field-input" style="padding:9px 12px;font-size:13px;" placeholder="https://tiktok.com/@..." value="${(state.caption.linkUrl || "").replace(/"/g, "&quot;")}" />
         `;
         panel.classList.add("open");
         $("dynLinkUrl")?.addEventListener("input", (e) => {
-          state.caption.linkUrl = e.target.value.trim();
-        });
-        $("dynLinkTitle")?.addEventListener("input", (e) => {
-          state.caption.text = e.target.value;
+          const val = e.target.value.trim();
+          state.caption.linkUrl = val;
+          state.caption.text = val;
           updateCaptionPillUI();
         });
         return;
