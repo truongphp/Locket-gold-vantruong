@@ -1790,12 +1790,6 @@
         <button id="btnCloseFxDrawer" class="btn-secondary">Xong</button>
       </div>
       <input id="fxFrameSearch" class="field-input" style="padding:9px 14px;font-size:13px;" placeholder="Tìm 133 khung viền (Shin, Mèo hồng, Tokuda, Nhạc...)" />
-      <div class="seg-tabs" style="width:100%;overflow-x:auto;scrollbar-width:none;display:flex;flex-wrap:nowrap;gap:4px;">
-        <button id="fxTabSlots" class="seg-tab active" style="white-space:nowrap;flex-shrink:0;">Photobooth</button>
-        <button id="fxTabTheme" class="seg-tab" style="white-space:nowrap;flex-shrink:0;">Photobooth Chủ Đề</button>
-        <button id="fxTabTone" class="seg-tab" style="white-space:nowrap;flex-shrink:0;">Tone Màu Da</button>
-        <button id="fxTabAi" class="seg-tab" style="white-space:nowrap;flex-shrink:0;">AI &amp; Nghề Nghiệp</button>
-      </div>
       <div id="fxDrawerBody" class="sheet-scroll"></div>
     </div>
   </div>
@@ -1942,6 +1936,14 @@
       { id: "beauty_korea", name: "Da Sáng Hàn Quốc", icon: "🌸", group: "beauty" },
       { id: "beauty_milk", name: "Trắng Sữa Trong Trẻo", icon: "🥛", group: "beauty" },
       { id: "beauty_warm", name: "Nắng Ấm Tự Nhiên", icon: "🌤️", group: "beauty" },
+      { id: "beauty_peach", name: "Hồng Đào Ngọt Ngào", icon: "🍑", group: "beauty" },
+      { id: "beauty_coconut", name: "Sữa Dừa Dịu Mắt", icon: "🥥", group: "beauty" },
+      { id: "beauty_snow", name: "Tuyết Lạnh Trong Suốt", icon: "❄️", group: "beauty" },
+      { id: "beauty_honey", name: "Mật Ong Nâu Tây", icon: "🍯", group: "beauty" },
+      { id: "beauty_pastel", name: "Phấn Hồng Pastel", icon: "🌷", group: "beauty" },
+      { id: "beauty_sunset", name: "Hoàng Hôn Rực Rỡ", icon: "🌇", group: "beauty" },
+      { id: "beauty_nightflash", name: "Ban Đêm Bật Flash", icon: "🌙", group: "beauty" },
+      { id: "beauty_hd", name: "Trong Trẻo HD", icon: "💎", group: "beauty" },
       { id: "digicam", name: "Máy ảnh số", icon: "📷", group: "film" },
       { id: "point_shoot", name: "Máy phim du lịch", icon: "🌸", group: "film" },
       { id: "noir", name: "Đen trắng cổ điển", icon: "🖤", group: "film" },
@@ -2349,6 +2351,14 @@
         case "beauty_korea": return "brightness(1.12) contrast(0.95) saturate(1.06) hue-rotate(-3deg)";
         case "beauty_milk": return "brightness(1.15) contrast(0.93) saturate(0.94)";
         case "beauty_warm": return "brightness(1.08) contrast(1.03) sepia(0.10) saturate(1.12)";
+        case "beauty_peach": return "brightness(1.09) contrast(0.97) saturate(1.16) hue-rotate(-6deg)";
+        case "beauty_coconut": return "brightness(1.10) contrast(0.92) sepia(0.08) saturate(0.96)";
+        case "beauty_snow": return "brightness(1.14) contrast(1.04) saturate(0.90) hue-rotate(5deg)";
+        case "beauty_honey": return "brightness(1.04) contrast(1.08) sepia(0.18) saturate(1.15)";
+        case "beauty_pastel": return "brightness(1.11) contrast(0.91) saturate(1.05)";
+        case "beauty_sunset": return "brightness(1.05) contrast(1.06) sepia(0.22) saturate(1.25) hue-rotate(-8deg)";
+        case "beauty_nightflash": return "brightness(1.24) contrast(1.08) saturate(1.04)";
+        case "beauty_hd": return "brightness(1.05) contrast(1.12) saturate(1.10)";
         default: return "none";
       }
     }
@@ -2418,11 +2428,14 @@
         ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
         for (let y = 0; y < size; y += 6) ctx.fillRect(0, y, size, 2);
       }
-      if (state.activeFilter === "beauty_korea") {
+      if (state.activeFilter === "beauty_korea" || state.activeFilter === "beauty_pastel") {
         ctx.fillStyle = "rgba(255, 214, 228, 0.10)";
         ctx.fillRect(0, 0, size, size);
-      } else if (state.activeFilter === "beauty_milk") {
-        ctx.fillStyle = "rgba(248, 250, 255, 0.10)";
+      } else if (state.activeFilter === "beauty_peach") {
+        ctx.fillStyle = "rgba(255, 198, 175, 0.10)";
+        ctx.fillRect(0, 0, size, size);
+      } else if (state.activeFilter === "beauty_milk" || state.activeFilter === "beauty_snow") {
+        ctx.fillStyle = "rgba(244, 248, 255, 0.10)";
         ctx.fillRect(0, 0, size, size);
       }
       if (["disposable", "atlas_35mm", "home_movie", "noir"].includes(state.activeFilter)) {
@@ -4081,16 +4094,17 @@
             return `<div class="fx-tile ${act}" data-frame-id="${fr.id}"><div class="fx-thumb">${imgEl}</div><span>${fr.name}</span></div>`;
           }).join("")}</div>`;
         body.innerHTML = sh;
-      } else if (state.frameViewMode === "tone") {
-        const beauties = RETRO_FILTERS.filter((f) => f.group === "beauty");
-        const films = RETRO_FILTERS.filter((f) => f.group === "film");
+      } else {
         const warps = RETRO_FILTERS.filter((f) => f.group === "warp");
-        body.innerHTML = `
+        const films = RETRO_FILTERS.filter((f) => f.group === "film");
+        const beauties = RETRO_FILTERS.filter((f) => f.group === "beauty");
+
+        let topHtml = `
           <div>
-            <div class="fx-section-title">Làm Đẹp Da (Giữ nguyên mặt)</div>
+            <div class="fx-section-title">Biến hình &amp; Gương</div>
             <div class="fx-hscroll">
-              <div class="fx-tile ${state.activeFilter === "none" ? "active" : ""}" data-fid="none"><div class="fx-thumb">⚪</div><span>Ảnh gốc</span></div>
-              ${beauties.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
+              <div class="fx-tile ${state.activeFilter === "none" ? "active" : ""}" data-fid="none"><div class="fx-thumb">⚪</div><span>Gốc</span></div>
+              ${warps.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
             </div>
           </div>
           <div>
@@ -4100,59 +4114,73 @@
               ${films.filter((f) => f.id !== "none").map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
             </div>
           </div>
-          <div>
-            <div class="fx-section-title">Biến hình &amp; Gương</div>
-            <div class="fx-hscroll">
-              ${warps.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
-            </div>
-          </div>`;
-      } else if (state.frameViewMode === "ai") {
-        const aiCats = {};
-        AI_STYLES.forEach((a) => { (aiCats[a.cat] = aiCats[a.cat] || []).push(a); });
-        let html = "";
-        Object.entries(aiCats).forEach(([acat, alist]) => {
-          html += `
-            <div>
-              <div class="fx-section-title">${acat} (${alist.length})</div>
-              <div class="fx-hscroll">
-                ${alist.map((a) => {
-                  const act = state.pendingAiStyle?.id === a.id ? "active" : "";
-                  return `<div class="fx-tile ${act}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`;
-                }).join("")}
-              </div>
-            </div>`;
-        });
-        body.innerHTML = html;
-      } else {
-        const orderList = state.frameViewMode === "theme"
-          ? ["Hoạt hình, Nhân vật & Idol", "Phim ảnh, Polaroid & Scrapbook", "Âm nhạc, Pastel & Cá tính", "Tình yêu & Hội bạn thân", "Noel, Mùa đông & Sinh nhật"]
-          : ["Khung 1 ảnh", "Khung ghép 2 ảnh", "Khung ghép 3 ảnh", "Khung ghép 4 ảnh"];
-        const catMap = {};
-        FRAMES_DATA.forEach((fr) => {
-          const key = state.frameViewMode === "theme" ? fr.themeCat : fr.slotCat;
-          (catMap[key] = catMap[key] || []).push(fr);
-        });
-        const sortedCats = Object.entries(catMap).sort((a, b) => {
-          const ia = orderList.indexOf(a[0]);
-          const ib = orderList.indexOf(b[0]);
-          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-        });
+          <div class="seg-tabs" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0;">
+            <button class="seg-tab ${state.frameViewMode === "slots" ? "active" : ""}" data-fxtab="slots" style="padding:7px 4px;font-size:11px;white-space:nowrap;">Photobooth</button>
+            <button class="seg-tab ${state.frameViewMode === "theme" ? "active" : ""}" data-fxtab="theme" style="padding:7px 4px;font-size:11px;white-space:nowrap;">Chủ Đề</button>
+            <button class="seg-tab ${state.frameViewMode === "tone" ? "active" : ""}" data-fxtab="tone" style="padding:7px 4px;font-size:11px;white-space:nowrap;">Tone Da</button>
+            <button class="seg-tab ${state.frameViewMode === "ai" ? "active" : ""}" data-fxtab="ai" style="padding:7px 4px;font-size:11px;white-space:nowrap;">AI &amp; Nghề</button>
+          </div>
+        `;
 
-        let html = "";
-        sortedCats.forEach(([cat, list]) => {
-          html += `
+        let tabHtml = "";
+        if (state.frameViewMode === "tone") {
+          tabHtml = `
             <div>
-              <div class="fx-section-title">${cat} (${list.length})</div>
-              <div class="fx-hscroll">
-                ${list.map((fr) => {
-                  const act = state.activeFrame?.id === fr.id ? "active" : "";
-                  const imgEl = fr.url ? `<img src="${fr.url}" loading="lazy" alt="${fr.name}" />` : `<div style="width:100%;height:100%;background:${fr.bg};"></div>`;
-                  return `<div class="fx-tile ${act}" data-frame-id="${fr.id}"><div class="fx-thumb">${imgEl}</div><span>${fr.name}</span></div>`;
-                }).join("")}
+              <div class="fx-section-title">Tone Màu Da (${beauties.length} kiểu • Giữ nguyên mặt)</div>
+              <div class="frame-grid">
+                ${beauties.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
               </div>
             </div>`;
+        } else if (state.frameViewMode === "ai") {
+          const aiCats = {};
+          AI_STYLES.forEach((a) => { (aiCats[a.cat] = aiCats[a.cat] || []).push(a); });
+          Object.entries(aiCats).forEach(([acat, alist]) => {
+            tabHtml += `
+              <div>
+                <div class="fx-section-title">${acat} (${alist.length})</div>
+                <div class="fx-hscroll">
+                  ${alist.map((a) => {
+                    const act = state.pendingAiStyle?.id === a.id ? "active" : "";
+                    return `<div class="fx-tile ${act}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`;
+                  }).join("")}
+                </div>
+              </div>`;
+          });
+        } else {
+          const orderList = state.frameViewMode === "theme"
+            ? ["Hoạt hình, Nhân vật & Idol", "Phim ảnh, Polaroid & Scrapbook", "Âm nhạc, Pastel & Cá tính", "Tình yêu & Hội bạn thân", "Noel, Mùa đông & Sinh nhật"]
+            : ["Khung 1 ảnh", "Khung ghép 2 ảnh", "Khung ghép 3 ảnh", "Khung ghép 4 ảnh"];
+          const catMap = {};
+          FRAMES_DATA.forEach((fr) => {
+            const key = state.frameViewMode === "theme" ? fr.themeCat : fr.slotCat;
+            (catMap[key] = catMap[key] || []).push(fr);
+          });
+          const sortedCats = Object.entries(catMap).sort((a, b) => {
+            const ia = orderList.indexOf(a[0]);
+            const ib = orderList.indexOf(b[0]);
+            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+          });
+          sortedCats.forEach(([cat, list]) => {
+            tabHtml += `
+              <div>
+                <div class="fx-section-title">${cat} (${list.length})</div>
+                <div class="fx-hscroll">
+                  ${list.map((fr) => {
+                    const act = state.activeFrame?.id === fr.id ? "active" : "";
+                    const imgEl = fr.url ? `<img src="${fr.url}" loading="lazy" alt="${fr.name}" />` : `<div style="width:100%;height:100%;background:${fr.bg};"></div>`;
+                    return `<div class="fx-tile ${act}" data-frame-id="${fr.id}"><div class="fx-thumb">${imgEl}</div><span>${fr.name}</span></div>`;
+                  }).join("")}
+                </div>
+              </div>`;
+          });
+        }
+        body.innerHTML = topHtml + tabHtml;
+        body.querySelectorAll("[data-fxtab]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.frameViewMode = btn.dataset.fxtab;
+            renderFxSheet($("fxFrameSearch").value);
+          });
         });
-        body.innerHTML = html;
       }
 
       body.querySelectorAll("[data-ai-id]").forEach((el) => {
@@ -5260,15 +5288,7 @@
         $("fxDrawerSheet").classList.add("open");
       });
       $("fxFrameSearch").addEventListener("input", (e) => renderFxSheet(e.target.value));
-      const setFxTab = (mode, btnId) => {
-        state.frameViewMode = mode;
-        ["fxTabSlots", "fxTabTheme", "fxTabTone", "fxTabAi"].forEach((id) => $(id).classList.toggle("active", id === btnId));
-        renderFxSheet($("fxFrameSearch").value);
-      };
-      $("fxTabSlots").addEventListener("click", () => setFxTab("slots", "fxTabSlots"));
-      $("fxTabTheme").addEventListener("click", () => setFxTab("theme", "fxTabTheme"));
-      $("fxTabTone").addEventListener("click", () => setFxTab("tone", "fxTabTone"));
-      $("fxTabAi").addEventListener("click", () => setFxTab("ai", "fxTabAi"));
+
       $("btnCloseFxDrawer").addEventListener("click", () => $("fxDrawerSheet").classList.remove("open"));
 
       // File pick (Auto-compress videos > 5.5 MB right on iPhone!)
