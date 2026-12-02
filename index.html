@@ -3214,7 +3214,7 @@
       state.originalBeforeAiBlob = null;
       if ($("aiCompareBadge")) $("aiCompareBadge").style.display = "none";
       if ($("btnCustomThumb")) $("btnCustomThumb").querySelector("span").textContent = "🖼️ Ảnh bìa";
-      state.caption = { presetId: "standard", text: "", icon: "", colors: [], textColor: "#FFFFFF", musicMeta: null, reviewRating: 5, linkUrl: "", linkVariant: "no_payload" };
+      state.caption = { presetId: "standard", text: "", icon: "", colors: [], textColor: "#FFFFFF", musicMeta: null, reviewRating: 5, linkUrl: "", linkVariant: "music_link" };
       if ($("capDynamicPanel")) { $("capDynamicPanel").classList.remove("open"); $("capDynamicPanel").innerHTML = ""; }
       if ($("musicMetaPreview")) $("musicMetaPreview").style.display = "none";
       if ($("musicLinkInput")) $("musicLinkInput").value = "";
@@ -3236,26 +3236,49 @@
       if (!txt && pid === "standard" && !ic) return null;
 
       if (pid === "gen_link") {
-        let rawUrl = (state.caption.linkUrl || txt || "").trim();
+        let rawUrl = (state.caption.linkUrl || "").trim();
+        if (!rawUrl && /^https?:\/\//i.test(txt)) rawUrl = txt;
         if (rawUrl && !/^https?:\/\//i.test(rawUrl)) rawUrl = "https://" + rawUrl;
         const finalLink = rawUrl || "https://locket.camera";
+        let domain = "locket.camera";
+        try { domain = new URL(finalLink).hostname.replace(/^www\./, ""); } catch {}
+        const displayTitle = (txt && txt !== rawUrl) ? txt : domain;
+        const v = state.caption.linkVariant || "music_link";
+        if (v === "music_link") {
+          return {
+            overlay_type: "caption",
+            overlay_id: "caption:music",
+            alt_text: displayTitle,
+            data: {
+              text: displayTitle,
+              text_color: "#FFFFFFE6",
+              type: "music",
+              max_lines: maxLines,
+              background: { material_blur: "regular", colors: [] },
+              icon: { type: "sf_symbol", data: "link", color: "#FFFFFFCC" },
+              payload: {
+                spotify_url: finalLink,
+                apple_music_url: finalLink,
+                isrc: "",
+                song_title: displayTitle,
+                artist: domain
+              }
+            }
+          };
+        }
         const bgCols = (colors && colors.length >= 2) ? colors : ["#7B2CBF", "#9D4EDD"];
-        const v = state.caption.linkVariant || "no_payload";
-        const baseData = {
-          text: finalLink,
-          text_color: "#FFFFFFE6",
-          type: v === "static" ? "static_content" : "link",
-          max_lines: maxLines,
-          background: { colors: bgCols },
-          icon: { type: "sf_symbol", data: "link", color: "#FFFFFFE6" }
-        };
-        if (v === "link_url") baseData.payload = { link_url: finalLink };
-        else if (v === "web_url") baseData.payload = { web_url: finalLink };
         return {
           overlay_type: "caption",
           overlay_id: "caption:link",
-          alt_text: finalLink,
-          data: baseData
+          alt_text: displayTitle,
+          data: {
+            text: displayTitle,
+            text_color: "#FFFFFFE6",
+            type: "static_content",
+            max_lines: maxLines,
+            background: { colors: bgCols },
+            icon: { type: "sf_symbol", data: "link", color: "#FFFFFFE6" }
+          }
         };
       }
       if (pid === "breaking_news") {
@@ -3626,7 +3649,16 @@
           }
           momentData.thumbnail_url = preUrl || await uploadBlobToStorage(state.capturedBlob, false);
         }
-        if (state.recoveryDate) momentData.streak_recovery_yyyymmdd = state.recoveryDate.replaceAll("-", "");
+        if (state.recoveryDate) {
+          momentData.streak_recovery_yyyymmdd = state.recoveryDate.replaceAll("-", "");
+        } else if (!isPriv) {
+          const vnNow = new Date(Date.now() + 7 * 3600 * 1000);
+          const ymd = `${vnNow.getUTCFullYear()}${String(vnNow.getUTCMonth() + 1).padStart(2, "0")}${String(vnNow.getUTCDate()).padStart(2, "0")}`;
+          momentData.update_streak_for_yyyymmdd = {
+            "@type": "type.googleapis.com/google.protobuf.Int64Value",
+            value: ymd
+          };
+        }
 
         const postRes = await callRpc("postMomentV2", momentData);
         const postedUid = postRes?.result?.data?.canonical_uid || postRes?.result?.data?.uid || postRes?.canonical_uid || "";
@@ -5013,179 +5045,6 @@
       });
     }
 
-    async function runAutoProbeLink() {
-      if (!state.capturedBlob) {
-        showToast("Hãy chụp hoặc chọn 1 ảnh trước rồi bấm Tự dò!");
-        return;
-      }
-      let rawUrl = ($("dynLinkUrl")?.value || state.caption.linkUrl || "").trim() || "https://locket.camera";
-      if (!/^https?:\/\//i.test(rawUrl)) rawUrl = "https://" + rawUrl;
-      let domain = "locket.camera";
-      let pathPart = "/";
-      try { const u = new URL(rawUrl); domain = u.hostname.replace(/^www\./, ""); pathPart = u.pathname || "/"; } catch {}
-      const title = "Mở liên kết";
-      const mlProto = { "@type": "type.googleapis.com/google.protobuf.Int64Value", value: "1" };
-      const bgPurp = { colors: ["#7B2CBF", "#9D4EDD"] };
-      const bgBlur = { material_blur: "regular", colors: [] };
-      const icoFull = { type: "sf_symbol", data: "link", color: "#FFFFFFE6" };
-      const icoEmoji = { type: "emoji", data: "🔗" };
-
-      const mk = (name, overlay) => ({ name, overlay });
-      const baseLink = (extraData = {}, extraTop = {}) => ({
-        overlay_type: "caption",
-        overlay_id: "caption:link",
-        alt_text: title,
-        ...extraTop,
-        data: {
-          text: title,
-          text_color: "#FFFFFFE6",
-          type: "link",
-          max_lines: mlProto,
-          background: bgPurp,
-          icon: icoFull,
-          ...extraData
-        }
-      });
-
-      const candidates = [
-        // Nhóm 1: 14 key kiểu Swift/iOS trong payload
-        ...["url_string","link_string","website_url","page_url","share_url","raw_url","content_url","full_url","display_url","source_url","button_url","click_url","link_address","address"].map((k) =>
-          mk(`payload.${k}`, baseLink({ payload: { [k]: rawUrl } }))
-        ),
-        // Nhóm 2: 9 bộ key kèm metadata/preview trong payload
-        mk("payload.{url,title,image_url}", baseLink({ payload: { url: rawUrl, title, image_url: "https://locket.camera/favicon.ico" } })),
-        mk("payload.{url,title,icon_url}", baseLink({ payload: { url: rawUrl, title, icon_url: "https://locket.camera/favicon.ico" } })),
-        mk("payload.{url,title,site_name}", baseLink({ payload: { url: rawUrl, title, site_name: domain } })),
-        mk("payload.{url,host,path}", baseLink({ payload: { url: rawUrl, host: domain, path: pathPart } })),
-        mk("payload.{link,url}", baseLink({ payload: { link: rawUrl, url: rawUrl } })),
-        mk("payload.{url,display_url}", baseLink({ payload: { url: rawUrl, display_url: domain } })),
-        mk("payload.{url,canonical_url}", baseLink({ payload: { url: rawUrl, canonical_url: rawUrl } })),
-        mk("payload.{link_url,link_title}", baseLink({ payload: { link_url: rawUrl, link_title: title } })),
-        mk("payload.{web_url,web_title}", baseLink({ payload: { web_url: rawUrl, web_title: title } })),
-        // Nhóm 3: 6 kiểu tầng overlay ngoài & data kèm payload:{}
-        mk("overlay.url + payload:{}", baseLink({ payload: {} }, { url: rawUrl })),
-        mk("overlay.link + payload:{}", baseLink({ payload: {} }, { link: rawUrl })),
-        mk("data.url + payload:{}", baseLink({ url: rawUrl, payload: {} })),
-        mk("data.link + payload:{}", baseLink({ link: rawUrl, payload: {} })),
-        mk("data.link_url + payload:{}", baseLink({ link_url: rawUrl, payload: {} })),
-        mk("data.url_string + emoji icon", baseLink({ url_string: rawUrl, icon: icoEmoji, background: bgBlur, payload: {} })),
-        // Nhóm 4: 6 kiểu standard / static_content kẹp link (kiểm tra server có giữ payload/url không)
-        mk("standard + payload.url", {
-          overlay_type: "caption", overlay_id: "caption:link", alt_text: title,
-          data: { text: title, text_color: "#FFFFFFE6", type: "standard", max_lines: mlProto, background: bgPurp, icon: icoFull, payload: { url: rawUrl } }
-        }),
-        mk("standard + payload.link", {
-          overlay_type: "caption", overlay_id: "caption:link", alt_text: title,
-          data: { text: title, text_color: "#FFFFFFE6", type: "standard", max_lines: mlProto, background: bgPurp, icon: icoFull, payload: { link: rawUrl } }
-        }),
-        mk("standard + data.url", {
-          overlay_type: "caption", overlay_id: "caption:link", alt_text: title,
-          data: { text: title, text_color: "#FFFFFFE6", type: "standard", max_lines: mlProto, background: bgPurp, icon: icoFull, url: rawUrl }
-        }),
-        mk("static_content + payload.url", {
-          overlay_type: "caption", overlay_id: "caption:link", alt_text: title,
-          data: { text: title, text_color: "#FFFFFFE6", type: "static_content", max_lines: mlProto, background: bgPurp, icon: icoFull, payload: { url: rawUrl } }
-        }),
-        mk("static_content + payload.link", {
-          overlay_type: "caption", overlay_id: "caption:link", alt_text: title,
-          data: { text: title, text_color: "#FFFFFFE6", type: "static_content", max_lines: mlProto, background: bgPurp, icon: icoFull, payload: { link: rawUrl } }
-        }),
-        mk("static_content + data.url", {
-          overlay_type: "caption", overlay_id: "caption:link", alt_text: title,
-          data: { text: title, text_color: "#FFFFFFE6", type: "static_content", max_lines: mlProto, background: bgPurp, icon: icoFull, url: rawUrl }
-        })
-      ];
-
-      const btn = $("btnAutoProbeLink");
-      const stopBtn = $("btnStopProbeLink");
-      const logBox = $("linkProbeLog");
-      const copyBtn = $("btnCopyProbeWin");
-      state._stopLinkProbe = false;
-      btn.disabled = true;
-      stopBtn.style.display = "inline-block";
-      copyBtn.style.display = "none";
-      logBox.style.display = "block";
-      logBox.innerHTML = "⏳ Đang upload ảnh 1 lần làm mẫu (Đợt 2 - 35 kiểu)...";
-
-      const appendLog = (line, color = "#e4e4e7") => {
-        const d = document.createElement("div");
-        d.style.color = color;
-        d.textContent = line;
-        logBox.appendChild(d);
-        logBox.scrollTop = logBox.scrollHeight;
-      };
-
-      try {
-        let thumbUrl = null;
-        if (state.preUploadPromise && state.preUploadBlob === state.capturedBlob) {
-          thumbUrl = await state.preUploadPromise.catch(() => null);
-        }
-        if (!thumbUrl) thumbUrl = await uploadBlobToStorage(state.capturedBlob, false);
-        appendLog(`✅ Upload xong! Bắt đầu quét ${candidates.length} kiểu Đợt 2...`, "#86efac");
-
-        const wins = [];
-        for (let i = 0; i < candidates.length; i++) {
-          if (state._stopLinkProbe) {
-            appendLog("⏹ Đã dừng theo yêu cầu.", "#fbbf24");
-            break;
-          }
-          const c = candidates[i];
-          btn.textContent = `⚡ Đợt 2: ${i + 1}/${candidates.length}...`;
-          const hex32 = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-          try {
-            const res = await callRpc("postMomentV2", {
-              overlays: [c.overlay],
-              sent_to_self_only: true,
-              sent_to_all: false,
-              recipients: [],
-              md5: `${hex32}_${Math.floor(Date.now() / 1000)}`,
-              thumbnail_url: thumbUrl
-            });
-            const srvOv = res?.result?.data?.overlays;
-            if (Array.isArray(srvOv) && srvOv.length > 0) {
-              const hasLinkRetained = JSON.stringify(srvOv).includes(domain) || srvOv[0]?.data?.type === "link";
-              const item = { name: c.name, sentOverlay: c.overlay, serverOverlays: srvOv };
-              if (hasLinkRetained) {
-                wins.push(item);
-                appendLog(`🎉 [${i + 1}/${candidates.length}] TRÚNG THẬT (CÓ LINK): ${c.name}`, "#4ade80");
-                appendLog(JSON.stringify(item, null, 2), "#fde047");
-                showToast(`TRÚNG THẬT RỒI: ${c.name}!`, 4000);
-                break;
-              } else {
-                appendLog(`⚠️ [${i + 1}/${candidates.length}] ${c.name} → 200 OK nhưng server cắt mất link`, "#fbbf24");
-              }
-            } else {
-              appendLog(`⚠️ [${i + 1}/${candidates.length}] ${c.name} → 200 OK nhưng server xóa thẻ (overlays=[])`, "#fbbf24");
-            }
-          } catch (err) {
-            const msg = formatErr(err);
-            appendLog(`✖ [${i + 1}/${candidates.length}] ${c.name} → ${msg.slice(0, 70)}`, "#fca5a5");
-            if (/too many|429|rate/i.test(msg)) {
-              appendLog("⏳ Bị giới hạn tốc độ, nghỉ 3 giây...", "#fbbf24");
-              await new Promise((r) => setTimeout(r, 3000));
-            }
-          }
-          await new Promise((r) => setTimeout(r, 750));
-        }
-
-        if (wins.length > 0) {
-          copyBtn.style.display = "block";
-          copyBtn.onclick = () => {
-            navigator.clipboard?.writeText(JSON.stringify(wins[0], null, 2));
-            showToast("Đã copy JSON trúng!");
-          };
-        } else if (!state._stopLinkProbe) {
-          appendLog("🏁 Đã quét sạch 35 kiểu Đợt 2 — chưa kiểu nào giữ lại link.", "#fbbf24");
-        }
-      } catch (err) {
-        appendLog(`❌ Lỗi upload mẫu: ${formatErr(err)}`, "#f87171");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "⚡ Tự dò Đợt 2 (35 kiểu)";
-        stopBtn.style.display = "none";
-      }
-    }
-
     function openDynamicCapPanel(modeId) {
       const panel = $("capDynamicPanel");
       if (!panel) return;
@@ -5303,45 +5162,36 @@
 
       if (modeId === "gen_link") {
         state.caption.icon = "🔗";
-        state.caption.colors = ["#7B2CBF", "#9D4EDD"];
+        const curV = state.caption.linkVariant || "music_link";
+        state.caption.colors = curV === "static" ? ["#7B2CBF", "#9D4EDD"] : [];
         state.caption.textColor = "#FFFFFF";
-        state.caption.text = state.caption.linkUrl || "";
-        const curV = state.caption.linkVariant || "static";
-        const variants = [
-          { id: "static", lbl: "Hiển thị đẹp (static)" },
-          { id: "no_payload", lbl: "Không payload" },
-          { id: "link_url", lbl: "link_url" },
-          { id: "web_url", lbl: "web_url" }
-        ];
         updateCaptionPillUI();
         panel.innerHTML = `
-          <div style="font-size:12px;font-weight:800;color:#d0b3ff;">🔗 Dán liên kết cần gắn</div>
-          <input id="dynLinkUrl" class="field-input" style="padding:9px 12px;font-size:13px;" placeholder="https://tiktok.com/@..." value="${(state.caption.linkUrl || "").replace(/"/g, "&quot;")}" />
-          <div style="display:flex;gap:6px;align-items:center;">
-            <button id="btnAutoProbeLink" class="btn-primary" style="flex:1;padding:9px 12px;font-size:12.5px;">⚡ Tự dò Đợt 2 (35 kiểu)</button>
-            <button id="btnStopProbeLink" class="btn-secondary" style="display:none;padding:9px 12px;font-size:12.5px;color:#ff8a80;">Dừng</button>
-          </div>
-          <div id="linkProbeLog" style="display:none;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:8px 10px;font-size:11px;font-family:monospace;max-height:170px;overflow-y:auto;line-height:1.45;color:#e4e4e7;user-select:text;-webkit-user-select:text;"></div>
-          <button id="btnCopyProbeWin" class="btn-secondary" style="display:none;padding:8px 12px;font-size:12px;color:var(--gold);">📋 Copy JSON trúng gửi AI</button>
+          <div style="font-size:12px;font-weight:800;color:#d0b3ff;">🔗 Gắn liên kết vào ảnh</div>
+          <input id="dynLinkTitle" class="field-input" style="padding:9px 12px;font-size:13px;" placeholder="Tên liên kết (VD: TikTok của mình)" value="${(state.caption.text || "").replace(/"/g, "&quot;")}" />
+          <input id="dynLinkUrl" class="field-input" style="padding:9px 12px;font-size:13px;" placeholder="URL (VD: https://tiktok.com/@...)" value="${(state.caption.linkUrl || "").replace(/"/g, "&quot;")}" />
           <div class="star-pick-row">
-            ${variants.map((vr) => `<button class="star-pick-btn ${curV === vr.id ? "active" : ""}" data-lvar="${vr.id}">${vr.lbl}</button>`).join("")}
+            <button class="star-pick-btn ${curV === "music_link" ? "active" : ""}" data-lvar="music_link">🔗 Bấm mở Link (Music)</button>
+            <button class="star-pick-btn ${curV === "static" ? "active" : ""}" data-lvar="static">🎨 Hiển thị tím (Static)</button>
           </div>
         `;
         panel.classList.add("open");
-        $("dynLinkUrl")?.addEventListener("input", (e) => {
-          const val = e.target.value.trim();
-          state.caption.linkUrl = val;
-          state.caption.text = val;
+        $("dynLinkTitle")?.addEventListener("input", (e) => {
+          state.caption.text = e.target.value;
           updateCaptionPillUI();
+        });
+        $("dynLinkUrl")?.addEventListener("input", (e) => {
+          state.caption.linkUrl = e.target.value.trim();
+          if (!state.caption.text) updateCaptionPillUI();
         });
         panel.querySelectorAll("[data-lvar]").forEach((b) => {
           b.addEventListener("click", () => {
             state.caption.linkVariant = b.dataset.lvar;
+            state.caption.colors = b.dataset.lvar === "static" ? ["#7B2CBF", "#9D4EDD"] : [];
+            updateCaptionPillUI();
             panel.querySelectorAll("[data-lvar]").forEach((x) => x.classList.toggle("active", x === b));
           });
         });
-        $("btnAutoProbeLink")?.addEventListener("click", () => runAutoProbeLink());
-        $("btnStopProbeLink")?.addEventListener("click", () => { state._stopLinkProbe = true; });
         return;
       }
 
