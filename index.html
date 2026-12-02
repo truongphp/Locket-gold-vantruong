@@ -6,6 +6,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#12100c" />
+  <meta name="apple-mobile-web-app-title" content="Locket Gold" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="apple-touch-icon" href="https://i.ibb.co/sJmwb3WL/IMG-1730.jpg" />
   <title>Locket Gold Studio</title>
   <style>
     :root {
@@ -1471,9 +1474,208 @@
       object-fit: cover;
       border: 1.5px solid var(--gold);
     }
+
+    /* Splash Screen */
+    .splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: radial-gradient(circle at 50% 35%, #241d11 0%, #070706 70%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .splash-screen.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-logo {
+      width: 78px;
+      height: 78px;
+      border-radius: 999px;
+      border: 2.5px solid var(--gold);
+      box-shadow: 0 0 36px rgba(245, 184, 0, 0.38);
+      object-fit: cover;
+      animation: splashPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes splashPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 24px rgba(245, 184, 0, 0.32); }
+      50% { transform: scale(1.06); box-shadow: 0 0 42px rgba(245, 184, 0, 0.6); }
+    }
+
+    /* Liquid Glass Polish */
+    .cam-box, .send-preview-box {
+      box-shadow: 0 28px 66px rgba(0, 0, 0, 0.8), 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+    }
+
+    /* Vertical Feed Mode (Like native Locket iOS) */
+    .feed-snap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      width: 100%;
+      padding-bottom: 18px;
+    }
+    .feed-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+    .feed-author-bar {
+      width: min(92vw, 392px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+    }
+    .feed-author-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .feed-avt {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold);
+      flex-shrink: 0;
+    }
+    .feed-avt img { width: 100%; height: 100%; object-fit: cover; }
+    .feed-media-box {
+      position: relative;
+      width: min(92vw, 392px);
+      aspect-ratio: 1 / 1;
+      border-radius: 44px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #1b1a17, #0e0d0b);
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 22px 54px rgba(0,0,0,0.68), inset 0 1px 0 rgba(255,255,255,0.22);
+      user-select: none;
+    }
+    .feed-media-box img, .feed-media-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .feed-vid-mute {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 6;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: rgba(15,14,13,0.58);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+    }
+    .feed-actions-bar {
+      width: min(92vw, 392px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 4px;
+    }
+    .feed-react-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.14);
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.14s var(--spring);
+    }
+    .feed-react-btn:active { transform: scale(0.86); }
+    .floating-emoji {
+      position: fixed;
+      z-index: 150;
+      pointer-events: none;
+      font-size: 28px;
+      animation: floatUpBurst 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes floatUpBurst {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.7); }
+      40% { opacity: 1; transform: translate(calc(-50% + var(--dx, 0px)), -65px) scale(1.25); }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), -150px) scale(0.9); }
+    }
+
+    /* Grid fallback & AI compare badge */
+    .grid-tile-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: linear-gradient(135deg, #23211c, #141310);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .ai-compare-badge {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(15,14,13,0.68);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      backdrop-filter: blur(12px);
+      display: none;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .friend-req-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+    }
+
   </style>
 </head>
 <body>
+  <div id="splashScreen" class="splash-screen">
+    <img src="https://i.ibb.co/sJmwb3WL/IMG-1730.jpg" alt="Locket Gold" class="splash-logo" />
+    <div style="font-size:15px;font-weight:800;color:var(--gold);letter-spacing:0.02em;">Locket Gold Studio</div>
+  </div>
   <div id="toastBox" class="toast-box"></div>
 
   <!-- LOGIN SCREEN -->
@@ -1631,6 +1833,7 @@
           <div id="sendPreviewBox" class="send-preview-box">
             <img id="sendPreviewImg" alt="preview" style="display:none;" />
             <video id="sendPreviewVid" controls playsinline style="display:none;"></video>
+            <div id="aiCompareBadge" class="ai-compare-badge">👁️ Giữ ảnh để xem gốc</div>
             <div id="sendProcessing" class="cam-processing">
               <div class="processing-pill">
                 <svg class="ico" style="width:15px;height:15px;color:var(--gold);" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
@@ -1661,6 +1864,10 @@
                 <span>AI</span>
                 <span id="aiQuotaBadge">2/2</span>
               </button>
+              <label id="btnCustomThumb" class="ai-wash-pill" style="display:none;cursor:pointer;" title="Locket 2 Mặt: Chọn ảnh bìa riêng cho Video">
+                <span>🖼️ Ảnh bìa</span>
+                <input id="customThumbInput" type="file" accept="image/*" style="display:none;" />
+              </label>
             </div>
           </div>
 
@@ -1668,14 +1875,23 @@
         </div>
       </div>
 
-      <!-- PANEL 2: GRID -->
+      <!-- PANEL 2: FEED & GRID -->
       <div id="panelGrid" class="view-panel">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:0 2px;">
-          <span style="font-size:16px;font-weight:800;">Lịch sử</span>
-          <button id="btnReloadGrid" class="btn-secondary">Tải lại</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:0 2px;gap:6px;">
+          <div class="seg-tabs">
+            <button id="histTabFeed" class="seg-tab active">Feed</button>
+            <button id="histTabGrid" class="seg-tab">Lưới</button>
+          </div>
+          <div class="seg-tabs">
+            <button class="seg-tab active" data-hfilter="all">Tất cả</button>
+            <button class="seg-tab" data-hfilter="mine">Tôi</button>
+            <button class="seg-tab" data-hfilter="friends">Bạn</button>
+          </div>
+          <button id="btnReloadGrid" class="btn-secondary" style="padding:7px 11px;">↻</button>
         </div>
-        <div id="gridContainer" class="grid-3col"></div>
-        <button id="btnLoadMoreGrid" class="btn-secondary" style="margin:14px auto;display:none;">Xem thêm ảnh cũ</button>
+        <div id="feedContainer" class="feed-snap-list"></div>
+        <div id="gridContainer" class="grid-3col" style="display:none;"></div>
+        <button id="btnLoadMoreGrid" class="btn-secondary" style="margin:14px auto;display:none;">Xem thêm khoảnh khắc cũ</button>
       </div>
 
       <!-- PANEL 3: CALENDAR -->
@@ -1685,7 +1901,7 @@
             <button id="btnCalPrev" class="glass-circle" style="width:34px;height:34px;">
               <svg class="ico" style="width:16px;height:16px;" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
             </button>
-            <div id="calMonthTitle" style="font-size:16px;font-weight:800;">tháng 11 2026</div>
+            <div id="calMonthTitle" style="font-size:16px;font-weight:800;">Đang tải...</div>
             <button id="btnCalNext" class="glass-circle" style="width:34px;height:34px;">
               <svg class="ico" style="width:16px;height:16px;" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
             </button>
@@ -1814,7 +2030,38 @@
         <button id="btnClearMusicMeta" class="btn-secondary" style="padding:4px 9px;">✕</button>
       </div>
       <div id="capDynamicPanel" class="cap-dynamic-panel"></div>
+      <div class="seg-tabs" style="align-self:flex-start;">
+        <button id="capTabQuick" class="seg-tab active">Mẫu nhanh</button>
+        <button id="capTabStack" class="seg-tab">Xếp chồng Pro</button>
+      </div>
       <div id="capPresetsList" class="sheet-scroll"></div>
+      <div id="capStackProPanel" class="sheet-scroll" style="display:none;">
+        <div class="card-box" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:12px;color:var(--muted);line-height:1.4;">Thẻ chính hiện bên trong App, còn Poll &amp; Tin nóng sẽ hiện ra ngoài Widget iOS.</div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;">
+            <input id="chkBreakLines" type="checkbox" /> 📏 Phá khung max_lines = 15 (xuống nhiều dòng)
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;">
+            <input id="chkHideMainWidget" type="checkbox" /> 👻 Ẩn thẻ chính ngoài Widget
+          </label>
+        </div>
+        <div class="card-box" style="display:flex;flex-direction:column;gap:8px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;">
+            <input id="chkExtraPoll" type="checkbox" /> 📊 Kẹp thẻ Bình chọn (Poll)
+          </label>
+          <input id="extraPollQ" class="field-input" style="padding:8px 12px;font-size:13px;" placeholder="Câu hỏi bình chọn (VD: Nay đi chơi hong?)" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="extraPollL" class="field-input" style="padding:8px;text-align:center;font-size:13px;" value="😍" placeholder="Icon trái" />
+            <input id="extraPollR" class="field-input" style="padding:8px;text-align:center;font-size:13px;" value="😭" placeholder="Icon phải" />
+          </div>
+        </div>
+        <div class="card-box" style="display:flex;flex-direction:column;gap:8px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;">
+            <input id="chkExtraNews" type="checkbox" /> 📰 Kẹp thẻ Tin nóng (LNN LIVE)
+          </label>
+          <input id="extraNewsText" class="field-input" style="padding:8px 12px;font-size:13px;" placeholder="TIN NÓNG: Đang có biến cực căng..." />
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1830,6 +2077,7 @@
       <div class="sheet-scroll" style="align-items:center;">
         <div class="send-preview-box" style="width:min(82vw, 316px);height:min(82vw, 316px);border-radius:36px;">
           <img id="viewerImg" alt="moment" />
+          <video id="viewerVid" controls playsinline style="display:none;width:100%;height:100%;object-fit:cover;"></video>
           <div id="viewerCapBadge" class="caption-pill-overlay" style="display:none;cursor:default;"></div>
         </div>
         <div id="viewerViewsBox" style="width:100%;font-size:12px;color:var(--muted);text-align:center;">Đang tải lượt xem...</div>
@@ -1911,6 +2159,31 @@
         <button id="btnFlexDownload" class="btn-secondary" style="justify-content:center;">📥 Tải về</button>
         <button id="btnFlexShuffle" class="btn-secondary" style="justify-content:center;">🔀 Đổi ảnh</button>
         <button id="btnFlexPalette" class="btn-secondary" style="justify-content:center;">🎨 Đổi màu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET: FRIENDS & REQUESTS MANAGER -->
+  <div id="friendsSheet" class="sheet-backdrop">
+    <div class="sheet-panel" style="max-height:86dvh;">
+      <div class="sheet-handle"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:16px;font-weight:800;">Bạn bè &amp; Kết bạn</span>
+        <button id="btnCloseFriendsSheet" class="btn-secondary">Đóng</button>
+      </div>
+      <div class="seg-tabs" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);">
+        <button id="frTabList" class="seg-tab active">Danh sách</button>
+        <button id="frTabReqs" class="seg-tab">Lời mời</button>
+        <button id="frTabSearch" class="seg-tab">Tìm bạn</button>
+      </div>
+      <div id="frPanelList" class="sheet-scroll"></div>
+      <div id="frPanelReqs" class="sheet-scroll" style="display:none;"></div>
+      <div id="frPanelSearch" class="sheet-scroll" style="display:none;">
+        <div style="display:flex;gap:8px;">
+          <input id="frSearchInput" class="field-input" style="flex:1;padding:9px 12px;font-size:13px;" placeholder="Nhập @username để tìm..." />
+          <button id="btnSearchUser" class="btn-primary" style="width:auto;padding:0 16px;">Tìm</button>
+        </div>
+        <div id="frSearchResult" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
     </div>
   </div>
@@ -2036,8 +2309,13 @@
       recoveryDate: "",
       gridMoments: [],
       gridPageToken: null,
-      calYear: new Date().getFullYear(),
-      calMonth: new Date().getMonth() + 1,
+      calYear: new Date(Date.now() + 7 * 3600 * 1000).getUTCFullYear(),
+      calMonth: new Date(Date.now() + 7 * 3600 * 1000).getUTCMonth() + 1,
+      historyViewMode: "feed",
+      historyFilter: "all",
+      customThumbBlob: null,
+      originalBeforeAiBlob: null,
+      originalBeforeAiUrl: null,
       calMoments: [],
       calTotal: 0,
       calStreak: 0,
@@ -2286,6 +2564,7 @@
         const video = $("camVideo");
         video.srcObject = stream;
         await video.play();
+        hideSplashScreen();
         startCameraLoop();
       } catch {
         $("camNoPerm").style.display = "flex";
@@ -2855,7 +3134,9 @@
         $("sendPreviewVid").style.display = "block";
         $("sendPreviewVid").src = state.capturedUrl;
         $("btnSaveLocal").style.visibility = "hidden";
-        $("btnAiWash").style.visibility = "hidden";
+        $("btnAiWash").style.display = "none";
+        if ($("btnCustomThumb")) $("btnCustomThumb").style.display = "inline-flex";
+        if ($("aiCompareBadge")) $("aiCompareBadge").style.display = "none";
         state.preUploadBlob = null;
         state.preUploadPromise = null;
       } else {
@@ -2863,7 +3144,9 @@
         $("sendPreviewImg").style.display = "block";
         $("sendPreviewImg").src = state.capturedUrl;
         $("btnSaveLocal").style.visibility = "visible";
-        $("btnAiWash").style.visibility = "visible";
+        $("btnAiWash").style.display = "inline-flex";
+        if ($("btnCustomThumb")) $("btnCustomThumb").style.display = "none";
+        if ($("aiCompareBadge")) $("aiCompareBadge").style.display = state.originalBeforeAiUrl ? "block" : "none";
         state.preUploadBlob = blob;
         state.preUploadPromise = uploadBlobToStorage(blob, false).catch(() => null);
       }
@@ -2881,6 +3164,11 @@
       state.quickModeIdx = 0;
       state.preUploadBlob = null;
       state.preUploadPromise = null;
+      state.customThumbBlob = null;
+      if (state.originalBeforeAiUrl) { URL.revokeObjectURL(state.originalBeforeAiUrl); state.originalBeforeAiUrl = null; }
+      state.originalBeforeAiBlob = null;
+      if ($("aiCompareBadge")) $("aiCompareBadge").style.display = "none";
+      if ($("btnCustomThumb")) $("btnCustomThumb").querySelector("span").textContent = "🖼️ Ảnh bìa";
       state.caption = { presetId: "standard", text: "", icon: "", colors: [], textColor: "#FFFFFF", musicMeta: null, reviewRating: 5 };
       if ($("capDynamicPanel")) { $("capDynamicPanel").classList.remove("open"); $("capDynamicPanel").innerHTML = ""; }
       if ($("musicMetaPreview")) $("musicMetaPreview").style.display = "none";
@@ -3059,6 +3347,66 @@
       };
     }
 
+    function buildCaptionOverlays() {
+      const list = [];
+      const breakLines = Boolean($("chkBreakLines")?.checked);
+      const baseOv = buildCaptionOverlay();
+      if (baseOv) {
+        if (breakLines && baseOv.data) {
+          baseOv.data.max_lines = { "@type": "type.googleapis.com/google.protobuf.Int64Value", value: "15" };
+        }
+        list.push(baseOv);
+      }
+      if ($("chkExtraPoll")?.checked) {
+        const q = ($("extraPollQ")?.value || "").trim() || "Nay đi chơi hong?";
+        const le = ($("extraPollL")?.value || "").trim() || "😍";
+        const re_ = ($("extraPollR")?.value || "").trim() || "😭";
+        list.push({
+          overlay_type: "caption",
+          overlay_id: "caption:poll",
+          alt_text: `${q} - ${le} ${re_}`,
+          data: {
+            text: q,
+            text_color: "#FFFFFFF0",
+            type: "poll",
+            max_lines: { "@type": "type.googleapis.com/google.protobuf.Int64Value", value: "2" },
+            background: { colors: ["#685AF7", "#685AF7"] },
+            payload: { left_emoji: le, right_emoji: re_ }
+          }
+        });
+      }
+      if ($("chkHideMainWidget")?.checked) {
+        list.push({
+          overlay_type: "caption",
+          overlay_id: "caption:custom_gradient",
+          alt_text: "",
+          data: {
+            text: "\u200b",
+            text_color: "#00000000",
+            type: "static_content",
+            max_lines: { "@type": "type.googleapis.com/google.protobuf.Int64Value", value: "1" },
+            background: { material_blur: "ultra_thin", colors: ["#00000000", "#00000000"] }
+          }
+        });
+      }
+      if ($("chkExtraNews")?.checked) {
+        const bTxt = ($("extraNewsText")?.value || "").trim() || "TIN NÓNG: Đang có biến cực căng...";
+        list.push({
+          overlay_type: "caption",
+          overlay_id: "caption:breaking_news",
+          alt_text: bTxt,
+          data: {
+            text: bTxt,
+            text_color: "#FFFFFF",
+            type: "breaking_news",
+            max_lines: { "@type": "type.googleapis.com/google.protobuf.Int64Value", value: bTxt.includes("\n") ? "15" : "1" },
+            background: { colors: ["#E50914", "#B8000B"] }
+          }
+        });
+      }
+      return list;
+    }
+
     const QUICK_CAP_MODES = [
       { id: "standard", icon: "", placeholder: "Thêm một tin nhắn", colors: [], textColor: "#FFFFFF" },
       { id: "gen_review", icon: "⭐", placeholder: "Đánh giá 5 sao...", colors: [], textColor: "#FFFFFF" },
@@ -3186,17 +3534,17 @@
         const isPriv = state.selectedRecipient === "private";
         const isAll = state.selectedRecipient === "all";
         const recips = (!isPriv && !isAll) ? [state.selectedRecipient] : [];
-        const overlay = buildCaptionOverlay();
+        const overlays = buildCaptionOverlays();
         const hex32 = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
         const momentData = {
-          overlays: overlay ? [overlay] : [],
+          overlays,
           sent_to_self_only: isPriv,
           sent_to_all: isAll,
           recipients: recips,
           md5: `${hex32}_${Math.floor(Date.now() / 1000)}`
         };
         if (state.isVideo) {
-          const thumbBlob = await extractVideoThumbBlob(state.capturedBlob);
+          const thumbBlob = state.customThumbBlob || await extractVideoThumbBlob(state.capturedBlob);
           const [thumbUrl, videoUrl] = await Promise.all([
             uploadBlobToStorage(thumbBlob, false),
             uploadBlobToStorage(state.capturedBlob, true)
@@ -3279,6 +3627,10 @@
           img.onerror = () => { URL.revokeObjectURL(u); resolve(rawBlob); };
           img.src = u;
         });
+        if (!state.originalBeforeAiBlob) {
+          state.originalBeforeAiBlob = state.capturedBlob;
+          state.originalBeforeAiUrl = URL.createObjectURL(state.capturedBlob);
+        }
         consumeAiQuota();
         enterSendStage(normBlob, false);
         showToast("Rửa ảnh AI xong!");
@@ -3341,27 +3693,207 @@
       }
     }
 
+    function hapticTap(ms = 12) {
+      try { if (navigator.vibrate) navigator.vibrate(ms); } catch {}
+    }
+
+    function spawnFloatingReactions(x, y, emoji = "💛") {
+      for (let i = 0; i < 6; i++) {
+        const el = document.createElement("div");
+        el.className = "floating-emoji";
+        el.textContent = emoji;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.setProperty("--dx", `${(Math.random() - 0.5) * 90}px`);
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 980);
+      }
+    }
+
+    function getFilteredHistoryMoments() {
+      const myUid = state.session?.uid || "";
+      if (state.historyFilter === "mine") return state.gridMoments.filter((m) => m.user === myUid);
+      if (state.historyFilter === "friends") return state.gridMoments.filter((m) => m.user && m.user !== myUid);
+      return state.gridMoments;
+    }
+
+    let feedVideoObserver = null;
+    function setupFeedVideoObserver() {
+      if (feedVideoObserver) { feedVideoObserver.disconnect(); feedVideoObserver = null; }
+      const vids = document.querySelectorAll("#feedContainer video.feed-vid");
+      if (!vids.length || typeof IntersectionObserver === "undefined") return;
+      feedVideoObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          const v = entry.target;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            v.play().catch(() => {});
+          } else {
+            v.pause();
+          }
+        });
+      }, { threshold: [0.6] });
+      vids.forEach((v) => feedVideoObserver.observe(v));
+    }
+
     function renderGrid() {
-      const box = $("gridContainer");
-      if (!state.gridMoments.length) {
-        box.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:30px;">Chưa có khoảnh khắc nào.</div>`;
+      const list = getFilteredHistoryMoments();
+      const feedBox = $("feedContainer");
+      const gridBox = $("gridContainer");
+      const isFeed = state.historyViewMode === "feed";
+      feedBox.style.display = isFeed ? "flex" : "none";
+      gridBox.style.display = isFeed ? "none" : "grid";
+
+      if (!list.length) {
+        const emptyHtml = `<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:36px;">Chưa có khoảnh khắc nào phù hợp.</div>`;
+        if (isFeed) feedBox.innerHTML = emptyHtml;
+        else gridBox.innerHTML = emptyHtml;
+        $("btnLoadMoreGrid").style.display = state.gridPageToken ? "block" : "none";
         return;
       }
-      box.innerHTML = state.gridMoments.map((m, idx) => {
-        const thumb = replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || "");
-        const cap = (m.overlays || []).find((o) => o?.data?.text)?.data?.text || m.caption || "";
-        return `<div class="grid-tile" data-idx="${idx}">
-          <img src="${thumb}" loading="lazy" alt="moment" />
-          ${m.video_url ? `<span class="grid-badge">VIDEO</span>` : ""}
-          ${cap ? `<div class="grid-cap-mini">${cap}</div>` : ""}
-        </div>`;
-      }).join("");
-      box.querySelectorAll(".grid-tile").forEach((el) => {
-        el.addEventListener("click", () => {
-          const m = state.gridMoments[parseInt(el.dataset.idx, 10)];
-          if (m) openMomentViewer(m);
+
+      if (isFeed) {
+        const myUid = state.session?.uid || "";
+        feedBox.innerHTML = list.map((m, idx) => {
+          const uid = m.user || "";
+          const isMine = uid === myUid;
+          const f = state.friendMap[uid];
+          const name = isMine ? "Bạn" : (f?.name || (uid ? uid.slice(0, 8) : "Bạn bè"));
+          const avt = f?.avatar ? `<img src="${f.avatar}" alt="${name}" />` : `<span>${name.slice(0, 1).toUpperCase()}</span>`;
+          const sec = m?.date?._seconds || 0;
+          const timeLbl = sec ? formatRelTime(sec) : "";
+          const thumb = replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || "");
+          const vid = replaceFirebaseWithCDN(m.video_url || "");
+          const cap = (m.overlays || []).find((o) => o?.data?.text)?.data?.text || m.caption || "";
+          return `<div class="feed-card" data-fidx="${idx}">
+            <div class="feed-author-bar">
+              <div class="feed-author-left">
+                <div class="feed-avt">${avt}</div>
+                <span style="font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</span>
+              </div>
+              <span style="font-size:12px;color:var(--muted);">${timeLbl}</span>
+            </div>
+            <div class="feed-media-box" data-mid="${m.canonical_uid || m.uid || ""}">
+              ${vid
+                ? `<video class="feed-vid" src="${vid}" poster="${thumb}" loop muted playsinline preload="metadata"></video>
+                   <button class="feed-vid-mute" type="button" title="Bật/tắt tiếng">🔇</button>`
+                : `<img src="${thumb}" loading="lazy" alt="moment" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+                   <div class="grid-tile-fallback" style="display:none;"><span style="font-size:28px;">🖼️</span><span>Ảnh không khả dụng</span></div>`
+              }
+              ${cap ? `<div class="caption-pill-overlay" style="cursor:default;">${cap}</div>` : ""}
+            </div>
+            <div class="feed-actions-bar">
+              ${isMine
+                ? `<button class="btn-secondary feed-open-viewer" data-fidx="${idx}" style="flex:1;">👀 Xem lượt xem / Xóa</button>`
+                : `<input class="field-input feed-msg-input" data-uid="${uid}" data-mid="${m.canonical_uid || m.uid || ""}" placeholder="Gửi tin nhắn cho ${name}..." style="flex:1;padding:9px 13px;font-size:13px;" />
+                   <button class="feed-react-btn" data-emoji="💛" data-mid="${m.canonical_uid || m.uid || ""}">💛</button>
+                   <button class="feed-react-btn" data-emoji="😍😱🔥" data-mid="${m.canonical_uid || m.uid || ""}">🔥</button>`
+              }
+            </div>
+          </div>`;
+        }).join("");
+
+        feedBox.querySelectorAll(".feed-vid-mute").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const v = btn.parentElement.querySelector("video");
+            if (!v) return;
+            v.muted = !v.muted;
+            btn.textContent = v.muted ? "🔇" : "🔊";
+            if (!v.muted) v.play().catch(() => {});
+          });
         });
-      });
+
+        let lastTap = 0;
+        feedBox.querySelectorAll(".feed-media-box").forEach((boxEl) => {
+          boxEl.addEventListener("click", async (e) => {
+            const now = Date.now();
+            if (now - lastTap < 300) {
+              const mid = boxEl.dataset.mid;
+              hapticTap(18);
+              spawnFloatingReactions(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, "💛");
+              if (mid) {
+                callRpc("reactToMoment", {
+                  moment_uid: mid,
+                  reaction: "😍😱🔥",
+                  intensity: { "@type": "type.googleapis.com/google.protobuf.Int64Value", value: String(SHARE_MAX_BURST) },
+                  from_memory: false
+                }).catch(() => {});
+              }
+            }
+            lastTap = now;
+          });
+        });
+
+        feedBox.querySelectorAll(".feed-react-btn").forEach((btn) => {
+          btn.addEventListener("click", async (e) => {
+            const mid = btn.dataset.mid;
+            const em = btn.dataset.emoji || "💛";
+            const rect = btn.getBoundingClientRect();
+            hapticTap(15);
+            spawnFloatingReactions(rect.left + rect.width / 2, rect.top, em.slice(0, 2));
+            if (!mid) return;
+            try {
+              await callRpc("reactToMoment", {
+                moment_uid: mid,
+                reaction: em,
+                intensity: { "@type": "type.googleapis.com/google.protobuf.Int64Value", value: String(SHARE_MAX_BURST) },
+                from_memory: false
+              });
+              showToast(`Đã thả ${em}`);
+            } catch (err) { showToast(`Lỗi: ${formatErr(err)}`); }
+          });
+        });
+
+        feedBox.querySelectorAll(".feed-msg-input").forEach((inp) => {
+          inp.addEventListener("keydown", async (e) => {
+            if (e.key !== "Enter") return;
+            const msg = inp.value.trim();
+            if (!msg) return;
+            inp.disabled = true;
+            try {
+              await callRpc("sendChatMessageV2", {
+                receiver_uid: inp.dataset.uid,
+                client_token: crypto.randomUUID(),
+                msg,
+                moment_uid: inp.dataset.mid || null,
+                from_memory: false
+              });
+              inp.value = "";
+              showToast("Đã gửi tin nhắn!");
+            } catch (err) { showToast(`Lỗi: ${formatErr(err)}`); }
+            finally { inp.disabled = false; }
+          });
+        });
+
+        feedBox.querySelectorAll(".feed-open-viewer").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const m = list[parseInt(btn.dataset.fidx, 10)];
+            if (m) openMomentViewer(m);
+          });
+        });
+        setupFeedVideoObserver();
+      } else {
+        if (feedVideoObserver) { feedVideoObserver.disconnect(); feedVideoObserver = null; }
+        gridBox.innerHTML = list.map((m, idx) => {
+          const thumb = replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || "");
+          const cap = (m.overlays || []).find((o) => o?.data?.text)?.data?.text || m.caption || "";
+          return `<div class="grid-tile" data-idx="${idx}">
+            ${thumb
+              ? `<img src="${thumb}" loading="lazy" alt="moment" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+                 <div class="grid-tile-fallback" style="display:none;"><span>${m.video_url ? "🎬" : "🖼️"}</span></div>`
+              : `<div class="grid-tile-fallback"><span>${m.video_url ? "🎬" : "🖼️"}</span></div>`
+            }
+            ${m.video_url ? `<span class="grid-badge">▶ VIDEO</span>` : ""}
+            ${cap ? `<div class="grid-cap-mini">${cap}</div>` : ""}
+          </div>`;
+        }).join("");
+        gridBox.querySelectorAll(".grid-tile").forEach((el) => {
+          el.addEventListener("click", () => {
+            const m = list[parseInt(el.dataset.idx, 10)];
+            if (m) openMomentViewer(m);
+          });
+        });
+      }
       $("btnLoadMoreGrid").style.display = state.gridPageToken ? "block" : "none";
     }
 
@@ -3395,7 +3927,22 @@
       const uid = m.user || "";
       const isMine = uid === state.session.uid;
       $("viewerAuthor").textContent = isMine ? "Bạn" : (state.friendMap[uid]?.name || uid.slice(0, 8));
-      $("viewerImg").src = replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || "");
+      const thumbUrl = replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || "");
+      const vidUrl = replaceFirebaseWithCDN(m.video_url || "");
+      const vImg = $("viewerImg"), vVid = $("viewerVid");
+      if (vidUrl) {
+        vImg.style.display = "none";
+        vVid.style.display = "block";
+        vVid.poster = thumbUrl;
+        vVid.src = vidUrl;
+        vVid.play().catch(() => {});
+      } else {
+        vVid.pause();
+        vVid.style.display = "none";
+        vVid.src = "";
+        vImg.style.display = "block";
+        vImg.src = thumbUrl;
+      }
       const cap = (m.overlays || []).find((o) => o?.data?.text)?.data?.text || m.caption || "";
       $("viewerCapBadge").style.display = cap ? "inline-flex" : "none";
       $("viewerCapBadge").textContent = cap;
@@ -3418,7 +3965,8 @@
       if (!moments || !moments.length) return 0;
       const daySet = new Set();
       moments.forEach((m) => {
-        const sec = m?.date?._seconds;
+        let sec = m?.date?._seconds;
+        if (!sec && typeof m?.date === "string") sec = Math.floor(Date.parse(m.date) / 1000);
         if (sec) daySet.add(new Date((sec + 7 * 3600) * 1000).toISOString().slice(0, 10));
       });
       const nowMs = Date.now() + 7 * 3600 * 1000;
@@ -3674,8 +4222,15 @@
         }
         box.innerHTML = state.groupList.map((g, idx) => {
           const gid = g.id || g.group_id || "";
-          const memberNames = (g.members || g.member_uids || [])
-            .map((uid) => (typeof uid === "string" ? (state.friendMap[uid]?.name || "") : (uid?.name || "")))
+          const rawMembers = g.members || g.member_uids || g.participant_uids || [];
+          const memberNames = rawMembers
+            .map((m) => {
+              const muid = typeof m === "string" ? m : (m?.uid || m?.user_uid || "");
+              if (muid === state.session.uid) return "";
+              return (typeof m === "object" && (m?.name || m?.first_name))
+                ? [m.first_name, m.last_name].filter(Boolean).join(" ") || m.name
+                : (state.friendMap[muid]?.name || "");
+            })
             .filter(Boolean);
           const gname = g.name || g.title || (memberNames.length ? memberNames.slice(0, 3).join(", ") : `Nhóm #${idx + 1} (${String(gid).slice(-4)})`);
           const count = (g.members || g.member_uids || []).length;
@@ -4606,6 +5161,7 @@
         if (!state.gridMoments.length) loadGridPage(true);
       } else if (tabName === "cal") {
         $("panelCal").classList.add("active"); $("dockCal").classList.add("active");
+        renderCalendarMonth();
         if (!state.calMoments.length) loadCalendarData();
       } else if (tabName === "chat") {
         $("panelChat").classList.add("active"); $("dockChat").classList.add("active");
@@ -5156,6 +5712,150 @@
     // =========================================================================
     // EVENT BINDINGS & BOOT
     // =========================================================================
+
+    // =========================================================================
+    // FRIENDS & REQUESTS MANAGER + SPLASH + PWA MANIFEST
+    // =========================================================================
+    function hideSplashScreen() {
+      const sp = $("splashScreen");
+      if (sp && !sp.classList.contains("hide")) sp.classList.add("hide");
+    }
+
+    function initPwaManifest() {
+      try {
+        const manifest = {
+          name: "Locket Gold Studio",
+          short_name: "Locket Gold",
+          start_url: location.href,
+          display: "standalone",
+          background_color: "#070706",
+          theme_color: "#12100c",
+          icons: [{ src: "https://i.ibb.co/sJmwb3WL/IMG-1730.jpg", sizes: "512x512", type: "image/jpeg" }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        const link = document.createElement("link");
+        link.rel = "manifest";
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch {}
+    }
+
+    function renderFriendsSheetList() {
+      const box = $("frPanelList");
+      if (!state.friends.length) {
+        box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:20px;">Danh sách bạn bè trống hoặc đang tải...</div>`;
+        return;
+      }
+      box.innerHTML = state.friends.map((f) => `
+        <div class="friend-req-row">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <div class="feed-avt">${f.avatar ? `<img src="${f.avatar}" alt="${f.name}" />` : `<span>${f.name.slice(0, 1).toUpperCase()}</span>`}</div>
+            <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.name}</div>
+          </div>
+          <span style="font-size:11px;color:var(--ok);font-weight:700;">Bạn bè</span>
+        </div>
+      `).join("");
+    }
+
+    async function loadIncomingRequestsSheet() {
+      const box = $("frPanelReqs");
+      box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:20px;">Đang quét lời mời kết bạn...</div>`;
+      try {
+        const token = await ensureValidToken();
+        const res = await fetch(`${WORKER_URL}/firestore/users/${state.session.uid}/incoming_friend_requests?pageSize=100`, {
+          headers: { "Authorization": `Bearer ${token}` }
+        });
+        const j = await res.json();
+        const reqUids = (j.documents || []).map((d) => (d.name || "").split("/").pop()).filter(Boolean);
+        if (!reqUids.length) {
+          box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:24px;">Không có lời mời kết bạn nào đang chờ.</div>`;
+          return;
+        }
+        const profiles = await Promise.all(reqUids.slice(0, 30).map(async (ruid) => {
+          try {
+            const r = await callRpc("fetchUserV2", { user_uid: ruid });
+            const d = r?.result?.data || r?.result || {};
+            const name = [d.first_name, d.last_name].filter(Boolean).join(" ").trim() || d.username || ruid.slice(0, 8);
+            return { uid: ruid, name, avatar: replaceFirebaseWithCDN(d.profile_picture_url || "") };
+          } catch {
+            return { uid: ruid, name: ruid.slice(0, 8), avatar: "" };
+          }
+        }));
+        box.innerHTML = `
+          <button id="btnClearAllReqs" class="btn-secondary" style="color:var(--danger);border-color:rgba(255,69,58,0.35);">🗑️ Xóa sạch ${reqUids.length} lời mời đang chờ</button>
+          ${profiles.map((p) => `
+            <div class="friend-req-row" data-ruid="${p.uid}">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+                <div class="feed-avt">${p.avatar ? `<img src="${p.avatar}" alt="${p.name}" />` : `<span>${p.name.slice(0,1).toUpperCase()}</span>`}</div>
+                <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.name}</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn-primary req-accept-btn" data-uid="${p.uid}" style="width:auto;padding:6px 12px;font-size:12px;">Nhận</button>
+                <button class="btn-secondary req-reject-btn" data-uid="${p.uid}" style="padding:6px 10px;font-size:12px;">Xóa</button>
+              </div>
+            </div>
+          `).join("")}
+        `;
+        box.querySelectorAll(".req-accept-btn").forEach((b) => {
+          b.addEventListener("click", async () => {
+            b.disabled = true;
+            try {
+              await callRpc("acceptFriendRequest", { user_uid: b.dataset.uid });
+              b.closest(".friend-req-row")?.remove();
+              showToast("Đã đồng ý kết bạn!");
+              loadUserProfileAndFriends();
+            } catch (err) { showToast(`Lỗi: ${formatErr(err)}`); b.disabled = false; }
+          });
+        });
+        box.querySelectorAll(".req-reject-btn").forEach((b) => {
+          b.addEventListener("click", async () => {
+            b.disabled = true;
+            const ruid = b.dataset.uid;
+            try {
+              await callRpc("rejectFriendRequest", { user_uid: ruid }).catch(async () => {
+                const tk = await ensureValidToken();
+                await fetch(`${WORKER_URL}/firestore/users/${state.session.uid}/incoming_friend_requests/${ruid}`, {
+                  method: "DELETE", headers: { "Authorization": `Bearer ${tk}` }
+                });
+              });
+              b.closest(".friend-req-row")?.remove();
+              showToast("Đã xóa lời mời");
+            } catch (err) { showToast(`Lỗi: ${formatErr(err)}`); b.disabled = false; }
+          });
+        });
+        $("btnClearAllReqs")?.addEventListener("click", async () => {
+          $("btnClearAllReqs").disabled = true;
+          let ok = 0;
+          const tk = await ensureValidToken();
+          for (const ruid of reqUids) {
+            try {
+              await callRpc("rejectFriendRequest", { user_uid: ruid }).catch(() =>
+                fetch(`${WORKER_URL}/firestore/users/${state.session.uid}/incoming_friend_requests/${ruid}`, {
+                  method: "DELETE", headers: { "Authorization": `Bearer ${tk}` }
+                })
+              );
+              ok++;
+            } catch {}
+          }
+          showToast(`Đã dọn ${ok}/${reqUids.length} lời mời!`);
+          loadIncomingRequestsSheet();
+        });
+      } catch (err) {
+        box.innerHTML = `<div style="text-align:center;color:var(--danger);padding:20px;">${formatErr(err)}</div>`;
+      }
+    }
+
+    function openFriendsSheet() {
+      renderFriendsSheetList();
+      $("frTabList").classList.add("active");
+      $("frTabReqs").classList.remove("active");
+      $("frTabSearch").classList.remove("active");
+      $("frPanelList").style.display = "flex";
+      $("frPanelReqs").style.display = "none";
+      $("frPanelSearch").style.display = "none";
+      $("friendsSheet").classList.add("open");
+    }
+
     function bindEvents() {
       $("loginSubmitBtn").addEventListener("click", async () => {
         const email = $("loginEmail").value.trim(), pass = $("loginPass").value;
@@ -5174,7 +5874,7 @@
       $("btnHistoryShortcut").addEventListener("click", () => switchTab("grid"));
       $("btnTopAvatar").addEventListener("click", () => switchTab("profile"));
       $("btnTopTools").addEventListener("click", () => switchTab("profile"));
-      $("btnTopTitle").addEventListener("click", () => switchTab("cam"));
+      $("btnTopTitle").addEventListener("click", openFriendsSheet);
 
       $("btnRetryCam").addEventListener("click", startCamera);
       $("btnFlipCam").addEventListener("click", () => {
@@ -5370,7 +6070,11 @@
 
       $("btnReloadGrid").addEventListener("click", () => loadGridPage(true));
       $("btnLoadMoreGrid").addEventListener("click", () => loadGridPage(false));
-      $("btnCloseViewer").addEventListener("click", () => $("momentViewerSheet").classList.remove("open"));
+      $("btnCloseViewer").addEventListener("click", () => {
+        $("viewerVid").pause();
+        $("viewerVid").src = "";
+        $("momentViewerSheet").classList.remove("open");
+      });
       document.querySelectorAll(".react-quick-btn").forEach((b) => {
         b.addEventListener("click", async () => {
           const m = state.viewerMoment;
@@ -5539,6 +6243,140 @@
         }
       });
 
+
+      // Feed / Grid tabs & filters
+      $("histTabFeed").addEventListener("click", () => {
+        state.historyViewMode = "feed";
+        $("histTabFeed").classList.add("active");
+        $("histTabGrid").classList.remove("active");
+        renderGrid();
+      });
+      $("histTabGrid").addEventListener("click", () => {
+        state.historyViewMode = "grid";
+        $("histTabGrid").classList.add("active");
+        $("histTabFeed").classList.remove("active");
+        renderGrid();
+      });
+      document.querySelectorAll("[data-hfilter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.historyFilter = btn.dataset.hfilter;
+          document.querySelectorAll("[data-hfilter]").forEach((x) => x.classList.toggle("active", x === btn));
+          renderGrid();
+        });
+      });
+
+      // Custom Thumbnail (Locket 2 mặt)
+      $("customThumbInput").addEventListener("change", (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = "";
+        if (!f) return;
+        const u = URL.createObjectURL(f);
+        const im = new Image();
+        im.onload = () => {
+          const s = Math.min(im.width, im.height);
+          const c = document.createElement("canvas");
+          c.width = 720; c.height = 720;
+          c.getContext("2d").drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 720, 720);
+          URL.revokeObjectURL(u);
+          c.toBlob((b) => {
+            state.customThumbBlob = b;
+            $("btnCustomThumb").querySelector("span").textContent = "✅ Đã chọn bìa";
+            showToast("Đã gắn ảnh bìa riêng (Locket 2 Mặt)!");
+          }, "image/jpeg", 0.88);
+        };
+        im.src = u;
+      });
+
+      // Hold preview to compare before/after AI
+      const showOrigPreview = () => {
+        if (state.originalBeforeAiUrl && !state.isVideo) {
+          $("sendPreviewImg").src = state.originalBeforeAiUrl;
+          $("aiCompareBadge").textContent = "👀 Đang xem ảnh gốc";
+        }
+      };
+      const showAiPreview = () => {
+        if (state.originalBeforeAiUrl && !state.isVideo && state.capturedUrl) {
+          $("sendPreviewImg").src = state.capturedUrl;
+          $("aiCompareBadge").textContent = "👁️ Giữ ảnh để xem gốc";
+        }
+      };
+      $("sendPreviewBox").addEventListener("pointerdown", showOrigPreview);
+      $("sendPreviewBox").addEventListener("pointerup", showAiPreview);
+      $("sendPreviewBox").addEventListener("pointercancel", showAiPreview);
+      $("sendPreviewBox").addEventListener("pointerleave", showAiPreview);
+
+      // Caption sheet 2 tabs (Mẫu nhanh | Xếp chồng Pro)
+      $("capTabQuick").addEventListener("click", () => {
+        $("capTabQuick").classList.add("active");
+        $("capTabStack").classList.remove("active");
+        $("capPresetsList").style.display = "flex";
+        $("capStackProPanel").style.display = "none";
+      });
+      $("capTabStack").addEventListener("click", () => {
+        $("capTabStack").classList.add("active");
+        $("capTabQuick").classList.remove("active");
+        $("capPresetsList").style.display = "none";
+        $("capStackProPanel").style.display = "flex";
+      });
+
+      // Friends Sheet bindings
+      $("btnCloseFriendsSheet").addEventListener("click", () => $("friendsSheet").classList.remove("open"));
+      $("frTabList").addEventListener("click", () => {
+        $("frTabList").classList.add("active"); $("frTabReqs").classList.remove("active"); $("frTabSearch").classList.remove("active");
+        $("frPanelList").style.display = "flex"; $("frPanelReqs").style.display = "none"; $("frPanelSearch").style.display = "none";
+        renderFriendsSheetList();
+      });
+      $("frTabReqs").addEventListener("click", () => {
+        $("frTabReqs").classList.add("active"); $("frTabList").classList.remove("active"); $("frTabSearch").classList.remove("active");
+        $("frPanelReqs").style.display = "flex"; $("frPanelList").style.display = "none"; $("frPanelSearch").style.display = "none";
+        loadIncomingRequestsSheet();
+      });
+      $("frTabSearch").addEventListener("click", () => {
+        $("frTabSearch").classList.add("active"); $("frTabList").classList.remove("active"); $("frTabReqs").classList.remove("active");
+        $("frPanelSearch").style.display = "flex"; $("frPanelList").style.display = "none"; $("frPanelReqs").style.display = "none";
+      });
+      $("btnSearchUser").addEventListener("click", async () => {
+        const q = $("frSearchInput").value.trim().replace(/^@/, "");
+        if (!q) return showToast("Nhập username trước nhé!");
+        const out = $("frSearchResult");
+        out.innerHTML = `<div style="color:var(--muted);font-size:13px;">Đang tìm @${q}...</div>`;
+        try {
+          const res = await callRpc("getUserByUsername", { username: q }).catch(() => callRpc("fetchUserV2", { username: q }));
+          const u = res?.result?.data || res?.result || {};
+          const uid = u.uid || u.user_uid || "";
+          if (!uid) {
+            out.innerHTML = `<div style="color:var(--muted);font-size:13px;">Không tìm thấy người dùng @${q}</div>`;
+            return;
+          }
+          const name = [u.first_name, u.last_name].filter(Boolean).join(" ").trim() || u.username || q;
+          const avt = replaceFirebaseWithCDN(u.profile_picture_url || "");
+          out.innerHTML = `
+            <div class="friend-req-row">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <div class="feed-avt">${avt ? `<img src="${avt}" alt="${name}" />` : `<span>${name.slice(0,1).toUpperCase()}</span>`}</div>
+                <div>
+                  <div style="font-size:14px;font-weight:700;">${name}</div>
+                  <div style="font-size:11px;color:var(--muted);">@${u.username || q}</div>
+                </div>
+              </div>
+              <button id="btnAddFoundUser" class="btn-primary" style="width:auto;padding:7px 14px;font-size:12px;">Kết bạn</button>
+            </div>`;
+          $("btnAddFoundUser").addEventListener("click", async () => {
+            $("btnAddFoundUser").disabled = true;
+            try {
+              await callRpc("sendFriendRequest", { user_uid: uid });
+              $("btnAddFoundUser").textContent = "Đã gửi";
+              showToast(`Đã gửi lời mời tới ${name}!`);
+            } catch (err) {
+              showToast(`Lỗi: ${formatErr(err)}`);
+              $("btnAddFoundUser").disabled = false;
+            }
+          });
+        } catch (err) {
+          out.innerHTML = `<div style="color:var(--danger);font-size:13px;">Không tìm được: ${formatErr(err)}</div>`;
+        }
+      });
+
       document.querySelectorAll(".sheet-backdrop").forEach((bd) => {
         bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("open"); });
       });
@@ -5552,6 +6390,7 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
+      initPwaManifest();
       applyCameraTheme(localStorage.getItem("locket_share_theme") || "gold");
       bindEvents();
       const saved = loadSession();
@@ -5559,8 +6398,10 @@
         state.session = saved;
         $("loginScreen").classList.remove("active");
         onAuthenticated();
+        setTimeout(hideSplashScreen, 1200);
       } else {
         $("loginScreen").classList.add("active");
+        hideSplashScreen();
       }
     });
 
