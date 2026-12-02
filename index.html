@@ -3214,7 +3214,7 @@
       state.originalBeforeAiBlob = null;
       if ($("aiCompareBadge")) $("aiCompareBadge").style.display = "none";
       if ($("btnCustomThumb")) $("btnCustomThumb").querySelector("span").textContent = "🖼️ Ảnh bìa";
-      state.caption = { presetId: "standard", text: "", icon: "", colors: [], textColor: "#FFFFFF", musicMeta: null, reviewRating: 5, linkUrl: "" };
+      state.caption = { presetId: "standard", text: "", icon: "", colors: [], textColor: "#FFFFFF", musicMeta: null, reviewRating: 5, linkUrl: "", linkVariant: "no_payload" };
       if ($("capDynamicPanel")) { $("capDynamicPanel").classList.remove("open"); $("capDynamicPanel").innerHTML = ""; }
       if ($("musicMetaPreview")) $("musicMetaPreview").style.display = "none";
       if ($("musicLinkInput")) $("musicLinkInput").value = "";
@@ -3240,19 +3240,22 @@
         if (rawUrl && !/^https?:\/\//i.test(rawUrl)) rawUrl = "https://" + rawUrl;
         const finalLink = rawUrl || "https://locket.camera";
         const bgCols = (colors && colors.length >= 2) ? colors : ["#7B2CBF", "#9D4EDD"];
+        const v = state.caption.linkVariant || "no_payload";
+        const baseData = {
+          text: finalLink,
+          text_color: "#FFFFFFE6",
+          type: v === "static" ? "static_content" : "link",
+          max_lines: maxLines,
+          background: { colors: bgCols },
+          icon: { type: "sf_symbol", data: "link", color: "#FFFFFFE6" }
+        };
+        if (v === "link_url") baseData.payload = { link_url: finalLink };
+        else if (v === "web_url") baseData.payload = { web_url: finalLink };
         return {
           overlay_type: "caption",
           overlay_id: "caption:link",
           alt_text: finalLink,
-          data: {
-            text: finalLink,
-            text_color: "#FFFFFFE6",
-            type: "link",
-            max_lines: maxLines,
-            background: { colors: bgCols },
-            icon: { type: "sf_symbol", data: "link", color: "#FFFFFFE6" },
-            payload: { link: finalLink }
-          }
+          data: baseData
         };
       }
       if (pid === "breaking_news") {
@@ -5130,10 +5133,21 @@
         state.caption.colors = ["#7B2CBF", "#9D4EDD"];
         state.caption.textColor = "#FFFFFF";
         state.caption.text = state.caption.linkUrl || "";
+        const curV = state.caption.linkVariant || "no_payload";
+        const variants = [
+          { id: "no_payload", lbl: "1. Không payload" },
+          { id: "link_url", lbl: "2. link_url" },
+          { id: "web_url", lbl: "3. web_url" },
+          { id: "static", lbl: "4. static_content" }
+        ];
         updateCaptionPillUI();
         panel.innerHTML = `
           <div style="font-size:12px;font-weight:800;color:#d0b3ff;">🔗 Dán liên kết cần gắn</div>
           <input id="dynLinkUrl" class="field-input" style="padding:9px 12px;font-size:13px;" placeholder="https://tiktok.com/@..." value="${(state.caption.linkUrl || "").replace(/"/g, "&quot;")}" />
+          <div style="font-size:11px;color:var(--muted);">Chọn kiểu schema để test nhanh:</div>
+          <div class="star-pick-row">
+            ${variants.map((vr) => `<button class="star-pick-btn ${curV === vr.id ? "active" : ""}" data-lvar="${vr.id}">${vr.lbl}</button>`).join("")}
+          </div>
         `;
         panel.classList.add("open");
         $("dynLinkUrl")?.addEventListener("input", (e) => {
@@ -5141,6 +5155,12 @@
           state.caption.linkUrl = val;
           state.caption.text = val;
           updateCaptionPillUI();
+        });
+        panel.querySelectorAll("[data-lvar]").forEach((b) => {
+          b.addEventListener("click", () => {
+            state.caption.linkVariant = b.dataset.lvar;
+            panel.querySelectorAll("[data-lvar]").forEach((x) => x.classList.toggle("active", x === b));
+          });
         });
         return;
       }
