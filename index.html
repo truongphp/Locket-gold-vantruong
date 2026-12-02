@@ -1871,6 +1871,7 @@
             </div>
           </div>
 
+          <div id="streakWarnPill" style="display:none;margin:0 auto 6px;padding:5px 12px;border-radius:999px;background:rgba(255,69,58,0.16);border:1px solid rgba(255,69,58,0.45);color:#ff8a80;font-size:11.5px;font-weight:700;text-align:center;max-width:92%;">⚠️ Chế độ Riêng tư không tính chuỗi — chọn Mọi người hoặc 1 bạn để giữ chuỗi 🔥</div>
           <div id="friendsStrip" class="friends-strip"></div>
         </div>
       </div>
@@ -2479,6 +2480,14 @@
     // PROFILE & FRIENDS
     // =========================================================================
     async function loadUserProfileAndFriends() {
+      if (!state.clientDataSynced) {
+        state.clientDataSynced = true;
+        callRpc("setClientData", {
+          time_zone: "Asia/Ho_Chi_Minh",
+          installation_id: getInstallationId(),
+          experiments: { link_caption_link_enabled: "true" }
+        }).catch(() => {});
+      }
       try {
         const me = await callRpc("fetchUserV2", { user_uid: state.session.uid });
         const u = me?.result?.data || me?.result || {};
@@ -2539,6 +2548,9 @@
         </div>`;
       }).join("");
 
+      if ($("streakWarnPill")) {
+        $("streakWarnPill").style.display = state.selectedRecipient === "private" ? "block" : "none";
+      }
       strip.querySelectorAll(".friend-chip").forEach((el) => {
         el.addEventListener("click", () => {
           state.selectedRecipient = el.dataset.uid;
@@ -3171,7 +3183,7 @@
       state.originalBeforeAiBlob = null;
       if ($("aiCompareBadge")) $("aiCompareBadge").style.display = "none";
       if ($("btnCustomThumb")) $("btnCustomThumb").querySelector("span").textContent = "🖼️ Ảnh bìa";
-      state.caption = { presetId: "standard", text: "", icon: "", colors: [], textColor: "#FFFFFF", musicMeta: null, reviewRating: 5 };
+      state.caption = { presetId: "standard", text: "", icon: "", colors: [], textColor: "#FFFFFF", musicMeta: null, reviewRating: 5, linkUrl: "" };
       if ($("capDynamicPanel")) { $("capDynamicPanel").classList.remove("open"); $("capDynamicPanel").innerHTML = ""; }
       if ($("musicMetaPreview")) $("musicMetaPreview").style.display = "none";
       if ($("musicLinkInput")) $("musicLinkInput").value = "";
@@ -3192,6 +3204,27 @@
 
       if (!txt && pid === "standard" && !ic) return null;
 
+      if (pid === "gen_link") {
+        let rawUrl = (state.caption.linkUrl || "").trim();
+        if (rawUrl && !/^https?:\/\//i.test(rawUrl)) rawUrl = "https://" + rawUrl;
+        const linkTitle = txt || rawUrl.replace(/^https?:\/\//i, "").split("/")[0] || "Mở liên kết";
+        const bgCols = (colors && colors.length >= 2) ? colors : ["#7B2CBF", "#9D4EDD"];
+        const linkPayload = rawUrl ? { url: rawUrl, link: rawUrl } : {};
+        return {
+          overlay_type: "caption",
+          overlay_id: "caption:link",
+          alt_text: linkTitle,
+          data: {
+            text: linkTitle,
+            text_color: "#FFFFFFE6",
+            type: "link",
+            max_lines: maxLines,
+            background: { colors: bgCols },
+            icon: { type: "sf_symbol", data: "link", color: "#FFFFFFE6" },
+            ...(rawUrl ? { url: rawUrl, link: rawUrl, link_url: rawUrl, payload: linkPayload } : {})
+          }
+        };
+      }
       if (pid === "breaking_news") {
         const bTxt = txt || "TIN NÓNG: Đang có biến cực căng...";
         return {
@@ -4919,6 +4952,7 @@
       { id: "gen_streak", icon: "🔥", name: "Chuỗi vàng" },
       { id: "breaking_news", icon: "🚨", name: "Tin nóng" },
       { id: "gen_quote", icon: "❝", name: "Trích dẫn" },
+      { id: "gen_link", icon: "🔗", name: "Gắn liên kết" },
       { id: "poll", icon: "📊", name: "Bình chọn" },
       { id: "gen_star_sign", icon: "♐", name: "Hoàng đạo" },
       { id: "gen_music", icon: "🎵", name: "Đang phát" }
@@ -5057,6 +5091,28 @@
             <input id="dynCapText" class="field-input" style="padding:8px 11px;font-size:13px;" value="${cnt}" placeholder="Số chuỗi..." />
           `;
           $("dynCapText")?.addEventListener("input", (e) => { state.caption.text = e.target.value; updateCaptionPillUI(); });
+        });
+        return;
+      }
+
+      if (modeId === "gen_link") {
+        state.caption.icon = "🔗";
+        state.caption.colors = ["#7B2CBF", "#9D4EDD"];
+        state.caption.textColor = "#FFFFFF";
+        if (!state.caption.text) state.caption.text = "Mở liên kết";
+        updateCaptionPillUI();
+        panel.innerHTML = `
+          <div style="font-size:12px;font-weight:800;color:#d0b3ff;">🔗 Gắn liên kết vào Caption (caption:link)</div>
+          <input id="dynLinkUrl" class="field-input" style="padding:8px 11px;font-size:13px;" placeholder="Dán đường dẫn (VD: https://tiktok.com/...)" value="${(state.caption.linkUrl || "").replace(/"/g, "&quot;")}" />
+          <input id="dynLinkTitle" class="field-input" style="padding:8px 11px;font-size:13px;" placeholder="Chữ hiển thị trên thẻ (VD: Xem ngay nè)" value="${(state.caption.text || "").replace(/"/g, "&quot;")}" />
+        `;
+        panel.classList.add("open");
+        $("dynLinkUrl")?.addEventListener("input", (e) => {
+          state.caption.linkUrl = e.target.value.trim();
+        });
+        $("dynLinkTitle")?.addEventListener("input", (e) => {
+          state.caption.text = e.target.value;
+          updateCaptionPillUI();
         });
         return;
       }
