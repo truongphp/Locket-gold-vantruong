@@ -2488,15 +2488,30 @@
     // =========================================================================
     // PROFILE & FRIENDS
     // =========================================================================
-    async function loadUserProfileAndFriends(retried = false) {
-      if (!state.clientDataSynced) {
-        state.clientDataSynced = true;
-        callRpc("setClientData", {
-          time_zone: "Asia/Ho_Chi_Minh",
-          installation_id: getInstallationId(),
-          experiments: { link_caption_link_enabled: "true" }
-        }).catch(() => {});
+    function getInstallationId() {
+      try {
+        let id = localStorage.getItem("locket_share_inst_id");
+        if (!id) {
+          id = Array.from(crypto.getRandomValues(new Uint8Array(11)), (b) => b.toString(16).padStart(2, "0")).join("");
+          localStorage.setItem("locket_share_inst_id", id);
+        }
+        return id;
+      } catch {
+        return "eZtdelpQW0MGl4tuH_PBE7";
       }
+    }
+
+    async function loadUserProfileAndFriends(retried = false) {
+      try {
+        if (!state.clientDataSynced) {
+          state.clientDataSynced = true;
+          callRpc("setClientData", {
+            time_zone: "Asia/Ho_Chi_Minh",
+            installation_id: getInstallationId(),
+            experiments: { link_caption_link_enabled: "true" }
+          }).catch(() => {});
+        }
+      } catch {}
       try {
         const me = await callRpc("fetchUserV2", { user_uid: state.session.uid });
         const u = me?.result?.data || me?.result || {};
@@ -3236,7 +3251,7 @@
             max_lines: maxLines,
             background: { colors: bgCols },
             icon: { type: "sf_symbol", data: "link", color: "#FFFFFFE6" },
-            payload: {}
+            payload: { link: finalLink }
           }
         };
       }
