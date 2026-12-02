@@ -1790,9 +1790,11 @@
         <button id="btnCloseFxDrawer" class="btn-secondary">Xong</button>
       </div>
       <input id="fxFrameSearch" class="field-input" style="padding:9px 14px;font-size:13px;" placeholder="Tìm 133 khung viền (Shin, Mèo hồng, Tokuda, Nhạc...)" />
-      <div class="seg-tabs" style="align-self:flex-start;">
-        <button id="fxTabSlots" class="seg-tab active">Theo số ô</button>
-        <button id="fxTabTheme" class="seg-tab">Theo chủ đề</button>
+      <div class="seg-tabs" style="width:100%;overflow-x:auto;scrollbar-width:none;display:flex;flex-wrap:nowrap;gap:4px;">
+        <button id="fxTabSlots" class="seg-tab active" style="white-space:nowrap;flex-shrink:0;">Photobooth</button>
+        <button id="fxTabTheme" class="seg-tab" style="white-space:nowrap;flex-shrink:0;">Photobooth Chủ Đề</button>
+        <button id="fxTabTone" class="seg-tab" style="white-space:nowrap;flex-shrink:0;">Tone Màu Da</button>
+        <button id="fxTabAi" class="seg-tab" style="white-space:nowrap;flex-shrink:0;">AI &amp; Nghề Nghiệp</button>
       </div>
       <div id="fxDrawerBody" class="sheet-scroll"></div>
     </div>
@@ -1936,6 +1938,10 @@
 
     const RETRO_FILTERS = [
       { id: "none", name: "Ảnh gốc", icon: "⚪", group: "film" },
+      { id: "beauty_iphone", name: "iPhone Beauty", icon: "✨", group: "beauty" },
+      { id: "beauty_korea", name: "Da Sáng Hàn Quốc", icon: "🌸", group: "beauty" },
+      { id: "beauty_milk", name: "Trắng Sữa Trong Trẻo", icon: "🥛", group: "beauty" },
+      { id: "beauty_warm", name: "Nắng Ấm Tự Nhiên", icon: "🌤️", group: "beauty" },
       { id: "digicam", name: "Máy ảnh số", icon: "📷", group: "film" },
       { id: "point_shoot", name: "Máy phim du lịch", icon: "🌸", group: "film" },
       { id: "noir", name: "Đen trắng cổ điển", icon: "🖤", group: "film" },
@@ -1955,6 +1961,16 @@
     ];
 
     const AI_STYLES = [
+      { id: "ai_job_doctor", cat: "Nghề Nghiệp AI", icon: "👨‍⚕️", name: "Bác Sĩ", prompt: "Keep the exact person face unchanged, dress them in a clean white doctor lab coat with a stethoscope around the neck inside a bright modern hospital corridor" },
+      { id: "ai_job_pilot", cat: "Nghề Nghiệp AI", icon: "👨‍✈️", name: "Phi Công", prompt: "Keep the exact person face unchanged, dress them in a sharp navy airline captain uniform with gold stripes and pilot cap inside an airplane cockpit with sunny clouds outside" },
+      { id: "ai_job_attendant", cat: "Nghề Nghiệp AI", icon: "✈️", name: "Tiếp Viên HK", prompt: "Keep the exact person face unchanged, dress them in an elegant airline flight attendant uniform with neck scarf inside a bright modern aircraft cabin" },
+      { id: "ai_job_police", cat: "Nghề Nghiệp AI", icon: "👮", name: "Cảnh Sát", prompt: "Keep the exact person face unchanged, dress them in a crisp dark police officer uniform with badge in realistic daylight city street background" },
+      { id: "ai_job_singer", cat: "Nghề Nghiệp AI", icon: "🎤", name: "Ca Sĩ Sân Khấu", prompt: "Keep the exact person face unchanged, holding a glowing stage microphone in stylish concert outfit under dramatic concert spotlights and crowd bokeh" },
+      { id: "ai_job_lawyer", cat: "Nghề Nghiệp AI", icon: "⚖️", name: "Luật Sư", prompt: "Keep the exact person face unchanged, dressed in a tailored black business suit and tie inside a warm wood-paneled law library office" },
+      { id: "ai_job_teacher", cat: "Nghề Nghiệp AI", icon: "👩‍🏫", name: "Giáo Viên", prompt: "Keep the exact person face unchanged, wearing smart casual blazer in a sunlit classroom with chalkboard behind" },
+      { id: "ai_job_astronaut", cat: "Nghề Nghiệp AI", icon: "👩‍🚀", name: "Phi Hành Gia", prompt: "Keep the exact person face unchanged, wearing a detailed white space suit inside a spacecraft cupola looking out at glowing Earth" },
+      { id: "ai_job_chef", cat: "Nghề Nghiệp AI", icon: "👨‍🍳", name: "Đầu Bếp", prompt: "Keep the exact person face unchanged, wearing a crisp white chef jacket and toque hat in a warm gourmet restaurant kitchen" },
+      { id: "ai_job_engineer", cat: "Nghề Nghiệp AI", icon: "👷", name: "Kỹ Sư", prompt: "Keep the exact person face unchanged, wearing a yellow safety helmet and reflective vest at a sunny modern architecture site" },
       { id: "ai_ghibli", cat: "Hoạt hình AI", icon: "🎨", name: "Hoạt hình Ghibli", prompt: "Restyle into hand-painted Studio Ghibli anime illustration aesthetic" },
       { id: "ai_shonen", cat: "Hoạt hình AI", icon: "⚡", name: "Hoạt hình Nhật Bản", prompt: "Transform into vibrant high-contrast Japanese shonen anime style" },
       { id: "ai_pixel", cat: "Hoạt hình AI", icon: "👾", name: "Tranh điểm ảnh", prompt: "Convert scene into crisp colorful 16-bit retro pixel art style" },
@@ -2329,6 +2345,10 @@
         case "daydream": return "brightness(1.1) contrast(0.94) saturate(1.18) blur(0.4px)";
         case "bubblegum": return "contrast(1.05) saturate(1.28) hue-rotate(-14deg) brightness(1.05)";
         case "laptop": return "contrast(1.15) saturate(0.75) hue-rotate(155deg) brightness(0.96)";
+        case "beauty_iphone": return "brightness(1.07) contrast(1.02) saturate(1.08)";
+        case "beauty_korea": return "brightness(1.12) contrast(0.95) saturate(1.06) hue-rotate(-3deg)";
+        case "beauty_milk": return "brightness(1.15) contrast(0.93) saturate(0.94)";
+        case "beauty_warm": return "brightness(1.08) contrast(1.03) sepia(0.10) saturate(1.12)";
         default: return "none";
       }
     }
@@ -2397,6 +2417,13 @@
       if (state.activeFilter === "vhs" || state.activeFilter === "laptop") {
         ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
         for (let y = 0; y < size; y += 6) ctx.fillRect(0, y, size, 2);
+      }
+      if (state.activeFilter === "beauty_korea") {
+        ctx.fillStyle = "rgba(255, 214, 228, 0.10)";
+        ctx.fillRect(0, 0, size, size);
+      } else if (state.activeFilter === "beauty_milk") {
+        ctx.fillStyle = "rgba(248, 250, 255, 0.10)";
+        ctx.fillRect(0, 0, size, size);
       }
       if (["disposable", "atlas_35mm", "home_movie", "noir"].includes(state.activeFilter)) {
         const g = ctx.createRadialGradient(size/2, size/2, size*0.28, size/2, size/2, size*0.72);
@@ -4037,17 +4064,66 @@
       const body = $("fxDrawerBody");
 
       if (q) {
-        const matches = FRAMES_DATA.filter((fr) => fr.name.toLowerCase().includes(q) || fr.category.toLowerCase().includes(q));
-        body.innerHTML = `<div class="fx-section-title">Kết quả khung viền (${matches.length})</div>
-          <div class="frame-grid">${matches.slice(0, 60).map((fr) => {
+        const matches = FRAMES_DATA.filter((fr) => fr.name.toLowerCase().includes(q) || fr.slotCat.toLowerCase().includes(q) || fr.themeCat.toLowerCase().includes(q));
+        const fMatches = RETRO_FILTERS.filter((f) => f.name.toLowerCase().includes(q));
+        const aMatches = AI_STYLES.filter((a) => a.name.toLowerCase().includes(q) || a.cat.toLowerCase().includes(q));
+        let sh = "";
+        if (fMatches.length) {
+          sh += `<div class="fx-section-title">Tone màu &amp; Bộ lọc (${fMatches.length})</div><div class="fx-hscroll">${fMatches.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}</div>`;
+        }
+        if (aMatches.length) {
+          sh += `<div class="fx-section-title">AI &amp; Nghề Nghiệp (${aMatches.length})</div><div class="fx-hscroll">${aMatches.map((a) => `<div class="fx-tile ${state.pendingAiStyle?.id === a.id ? "active" : ""}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`).join("")}</div>`;
+        }
+        sh += `<div class="fx-section-title">Khung viền (${matches.length})</div>
+          <div class="frame-grid">${matches.slice(0, 80).map((fr) => {
             const act = state.activeFrame?.id === fr.id ? "active" : "";
             const imgEl = fr.url ? `<img src="${fr.url}" loading="lazy" alt="${fr.name}" />` : `<div style="width:100%;height:100%;background:${fr.bg};"></div>`;
             return `<div class="fx-tile ${act}" data-frame-id="${fr.id}"><div class="fx-thumb">${imgEl}</div><span>${fr.name}</span></div>`;
           }).join("")}</div>`;
-      } else {
-        const warps = RETRO_FILTERS.filter((f) => f.group === "warp");
+        body.innerHTML = sh;
+      } else if (state.frameViewMode === "tone") {
+        const beauties = RETRO_FILTERS.filter((f) => f.group === "beauty");
         const films = RETRO_FILTERS.filter((f) => f.group === "film");
-
+        const warps = RETRO_FILTERS.filter((f) => f.group === "warp");
+        body.innerHTML = `
+          <div>
+            <div class="fx-section-title">Làm Đẹp Da (Giữ nguyên mặt)</div>
+            <div class="fx-hscroll">
+              <div class="fx-tile ${state.activeFilter === "none" ? "active" : ""}" data-fid="none"><div class="fx-thumb">⚪</div><span>Ảnh gốc</span></div>
+              ${beauties.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
+            </div>
+          </div>
+          <div>
+            <div class="fx-section-title">Màu Phim &amp; Máy ảnh</div>
+            <div class="fx-hscroll">
+              <div class="fx-tile ${state.rainOverlay ? "active" : ""}" id="fxRainTile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
+              ${films.filter((f) => f.id !== "none").map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
+            </div>
+          </div>
+          <div>
+            <div class="fx-section-title">Biến hình &amp; Gương</div>
+            <div class="fx-hscroll">
+              ${warps.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
+            </div>
+          </div>`;
+      } else if (state.frameViewMode === "ai") {
+        const aiCats = {};
+        AI_STYLES.forEach((a) => { (aiCats[a.cat] = aiCats[a.cat] || []).push(a); });
+        let html = "";
+        Object.entries(aiCats).forEach(([acat, alist]) => {
+          html += `
+            <div>
+              <div class="fx-section-title">${acat} (${alist.length})</div>
+              <div class="fx-hscroll">
+                ${alist.map((a) => {
+                  const act = state.pendingAiStyle?.id === a.id ? "active" : "";
+                  return `<div class="fx-tile ${act}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`;
+                }).join("")}
+              </div>
+            </div>`;
+        });
+        body.innerHTML = html;
+      } else {
         const orderList = state.frameViewMode === "theme"
           ? ["Hoạt hình, Nhân vật & Idol", "Phim ảnh, Polaroid & Scrapbook", "Âm nhạc, Pastel & Cá tính", "Tình yêu & Hội bạn thân", "Noel, Mùa đông & Sinh nhật"]
           : ["Khung 1 ảnh", "Khung ghép 2 ảnh", "Khung ghép 3 ảnh", "Khung ghép 4 ảnh"];
@@ -4062,23 +4138,7 @@
           return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
         });
 
-        let html = `
-          <div>
-            <div class="fx-section-title">Biến hình & Gương</div>
-            <div class="fx-hscroll">
-              <div class="fx-tile ${state.activeFilter === "none" ? "active" : ""}" data-fid="none"><div class="fx-thumb">⚪</div><span>Gốc</span></div>
-              ${warps.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
-            </div>
-          </div>
-          <div>
-            <div class="fx-section-title">Màu Phim & Máy ảnh</div>
-            <div class="fx-hscroll">
-              <div class="fx-tile ${state.rainOverlay ? "active" : ""}" id="fxRainTile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
-              ${films.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
-            </div>
-          </div>
-        `;
-
+        let html = "";
         sortedCats.forEach(([cat, list]) => {
           html += `
             <div>
@@ -4092,23 +4152,6 @@
               </div>
             </div>`;
         });
-
-        // Put ALL AI Styles at the bottom of the drawer (with PTB frames)
-        const aiCats = {};
-        AI_STYLES.forEach((a) => { (aiCats[a.cat] = aiCats[a.cat] || []).push(a); });
-        Object.entries(aiCats).forEach(([acat, alist]) => {
-          html += `
-            <div>
-              <div class="fx-section-title">${acat}</div>
-              <div class="fx-hscroll">
-                ${alist.map((a) => {
-                  const act = state.pendingAiStyle?.id === a.id ? "active" : "";
-                  return `<div class="fx-tile ${act}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`;
-                }).join("")}
-              </div>
-            </div>`;
-        });
-
         body.innerHTML = html;
       }
 
@@ -5217,18 +5260,15 @@
         $("fxDrawerSheet").classList.add("open");
       });
       $("fxFrameSearch").addEventListener("input", (e) => renderFxSheet(e.target.value));
-      $("fxTabSlots").addEventListener("click", () => {
-        state.frameViewMode = "slots";
-        $("fxTabSlots").classList.add("active");
-        $("fxTabTheme").classList.remove("active");
+      const setFxTab = (mode, btnId) => {
+        state.frameViewMode = mode;
+        ["fxTabSlots", "fxTabTheme", "fxTabTone", "fxTabAi"].forEach((id) => $(id).classList.toggle("active", id === btnId));
         renderFxSheet($("fxFrameSearch").value);
-      });
-      $("fxTabTheme").addEventListener("click", () => {
-        state.frameViewMode = "theme";
-        $("fxTabTheme").classList.add("active");
-        $("fxTabSlots").classList.remove("active");
-        renderFxSheet($("fxFrameSearch").value);
-      });
+      };
+      $("fxTabSlots").addEventListener("click", () => setFxTab("slots", "fxTabSlots"));
+      $("fxTabTheme").addEventListener("click", () => setFxTab("theme", "fxTabTheme"));
+      $("fxTabTone").addEventListener("click", () => setFxTab("tone", "fxTabTone"));
+      $("fxTabAi").addEventListener("click", () => setFxTab("ai", "fxTabAi"));
       $("btnCloseFxDrawer").addEventListener("click", () => $("fxDrawerSheet").classList.remove("open"));
 
       // File pick (Auto-compress videos > 5.5 MB right on iPhone!)
