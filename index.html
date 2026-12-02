@@ -3206,10 +3206,10 @@
 
       if (pid === "gen_link") {
         let rawUrl = (state.caption.linkUrl || "").trim();
+        if (!rawUrl && /^https?:\/\//i.test(txt)) rawUrl = txt;
         if (rawUrl && !/^https?:\/\//i.test(rawUrl)) rawUrl = "https://" + rawUrl;
-        const linkTitle = txt || rawUrl.replace(/^https?:\/\//i, "").split("/")[0] || "Mở liên kết";
+        const linkTitle = (txt && txt !== rawUrl) ? txt : (rawUrl.replace(/^https?:\/\//i, "").split("/")[0] || "Mở liên kết");
         const bgCols = (colors && colors.length >= 2) ? colors : ["#7B2CBF", "#9D4EDD"];
-        const linkPayload = rawUrl ? { url: rawUrl, link: rawUrl } : {};
         return {
           overlay_type: "caption",
           overlay_id: "caption:link",
@@ -3221,7 +3221,7 @@
             max_lines: maxLines,
             background: { colors: bgCols },
             icon: { type: "sf_symbol", data: "link", color: "#FFFFFFE6" },
-            ...(rawUrl ? { url: rawUrl, link: rawUrl, link_url: rawUrl, payload: linkPayload } : {})
+            payload: rawUrl ? { url: rawUrl } : {}
           }
         };
       }
