@@ -1669,6 +1669,57 @@
       border: 1px solid var(--border);
     }
 
+  
+    .dual-cam-tools {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 4px 0 8px;
+    }
+    .palette-swatch-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 4px;
+    }
+    .palette-swatch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255,255,255,0.22);
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform .12s ease, border-color .15s ease;
+    }
+    .palette-swatch-btn:active { transform: scale(0.95); }
+    .palette-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.45);
+      flex-shrink: 0;
+    }
+    .ai-cap-gen-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 184, 0, 0.42);
+      background: linear-gradient(135deg, rgba(255, 184, 0, 0.22), rgba(255, 122, 0, 0.16));
+      color: #FFD966;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .ai-cap-gen-btn:disabled { opacity: 0.6; cursor: wait; }
   </style>
 </head>
 <body>
@@ -1730,6 +1781,7 @@
               <div class="cam-top-group">
                 <button id="btnDateStamp" class="cam-pill-mini" title="Dấu ngày máy phim">'26</button>
                 <button id="btnCamTimer" class="cam-pill-mini" title="Hẹn giờ chụp">⏱️ Tắt</button>
+                <button id="btnDualCam" class="cam-pill-mini" title="Chụp 2 cam trước & sau kiểu BeReal">📸 2 Cam</button>
               </div>
               <div class="cam-top-group">
                 <button id="btnClearFrame" class="cam-pill-mini" style="display:none;">✕ Bỏ khung</button>
@@ -1847,6 +1899,11 @@
           </div>
 
           <div id="capDotsRow" class="cap-dots"></div>
+
+          <div id="dualCamTools" class="dual-cam-tools" style="display:none;">
+            <button id="btnDualSwap" class="cam-pill-mini">🔄 Đổi ảnh chính/phụ</button>
+            <button id="btnDualCorner" class="cam-pill-mini">📐 Đổi góc PiP</button>
+          </div>
 
           <!-- Action Row -->
           <div class="send-actions-row">
@@ -2287,6 +2344,10 @@
       boothMode: false,
       boothCapturing: false,
       camTimerSec: 0,
+      dualCamMode: false,
+      dualMainCanvas: null,
+      dualPipCanvas: null,
+      dualPipCorner: 0,
       boothCaptureStyle: "auto",
       manualBoothShots: [],
       activeFrame: null,
@@ -2922,6 +2983,121 @@
       }
     }
 
+    function captureRawSquareCanvas(size = 1080) {
+      const video = $("camVideo");
+      if (!video.videoWidth) throw new Error("Camera chưa sẵn sàng");
+      const c = document.createElement("canvas");
+      c.width = size; c.height = size;
+      renderFrameToCanvas(video, c.getContext("2d", { willReadFrequently: true }), size, true);
+      return c;
+    }
+
+    function composeDualCamBlob(mainCanvas, pipCanvas, cornerIdx = 0, size = 1080) {
+      const out = document.createElement("canvas");
+      out.width = size; out.height = size;
+      const ctx = out.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(mainCanvas, 0, 0, size, size);
+
+      const pipW = Math.round(size * 0.30);
+      const pipH = Math.round(size * 0.38);
+      const margin = Math.round(size * 0.036);
+      const radius = Math.round(size * 0.028);
+
+      let px = margin, py = margin;
+      if (cornerIdx === 1) { px = size - pipW - margin; py = margin; }
+      else if (cornerIdx === 2) { px = size - pipW - margin; py = size - pipH - margin; }
+      else if (cornerIdx === 3) { px = margin; py = size - pipH - margin; }
+
+      const roundRectPath = (x, y, w, h, r) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      };
+
+      // Drop shadow behind PiP
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.55)";
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 8;
+      roundRectPath(px, py, pipW, pipH, radius);
+      ctx.fillStyle = "#111";
+      ctx.fill();
+      ctx.restore();
+
+      // Clipped center-cropped PiP image
+      ctx.save();
+      roundRectPath(px, py, pipW, pipH, radius);
+      ctx.clip();
+      const sw = pipCanvas.width, sh = pipCanvas.height;
+      const pipRatio = pipW / pipH;
+      const cropW = sh * pipRatio;
+      const sx = Math.max(0, (sw - cropW) / 2);
+      ctx.drawImage(pipCanvas, sx, 0, Math.min(sw, cropW), sh, px, py, pipW, pipH);
+      ctx.restore();
+
+      // Crisp BeReal-style border
+      ctx.save();
+      roundRectPath(px, py, pipW, pipH, radius);
+      ctx.lineWidth = Math.max(4, Math.round(size * 0.0045));
+      ctx.strokeStyle = "rgba(255,255,255,0.92)";
+      ctx.stroke();
+      ctx.restore();
+
+      return new Promise((resolve) => out.toBlob((b) => resolve(b), "image/jpeg", 0.90));
+    }
+
+    async function waitCameraFrameReady(timeoutMs = 3500) {
+      const video = $("camVideo");
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        if (video.readyState >= 2 && video.videoWidth > 0) break;
+        await new Promise((r) => setTimeout(r, 80));
+      }
+      await new Promise((r) => setTimeout(r, 650));
+    }
+
+    async function captureDualCamSequence() {
+      const cd = $("camCountdown");
+      if (state.camTimerSec > 0) await runCountdownSeconds(state.camTimerSec);
+      const shot1 = captureRawSquareCanvas(1080);
+      const origFacing = state.facingMode;
+
+      cd.style.display = "flex";
+      cd.textContent = "1/2";
+      showToast("📸 Đã chụp cam 1! Đang lật sang cam 2...");
+
+      try {
+        state.facingMode = origFacing === "user" ? "environment" : "user";
+        await startCamera();
+        await waitCameraFrameReady(3500);
+        const video = $("camVideo");
+        if (!video.videoWidth) throw new Error("Cam 2 không sẵn sàng");
+        cd.textContent = "2/2";
+        await new Promise((r) => setTimeout(r, 200));
+        const shot2 = captureRawSquareCanvas(1080);
+        cd.style.display = "none";
+
+        state.dualMainCanvas = shot1;
+        state.dualPipCanvas = shot2;
+        state.dualPipCorner = 0;
+        const blob = await composeDualCamBlob(shot1, shot2, 0, 1080);
+        enterSendStage(blob, false);
+      } catch (err) {
+        cd.style.display = "none";
+        state.dualMainCanvas = null;
+        state.dualPipCanvas = null;
+        state.facingMode = origFacing;
+        await startCamera().catch(() => {});
+        const fallbackBlob = await new Promise((resolve) => shot1.toBlob((b) => resolve(b), "image/jpeg", 0.88));
+        enterSendStage(fallbackBlob, false);
+        showToast("Thiết bị chỉ bật được 1 cam, đã giữ tấm đầu tiên!");
+      }
+    }
+
     async function handleShutterClick() {
       if (state.boothCapturing) return;
       const video = $("camVideo");
@@ -2930,9 +3106,15 @@
       if (!state.boothMode) {
         state.boothCapturing = true;
         try {
-          if (state.camTimerSec > 0) await runCountdownSeconds(state.camTimerSec);
-          const blob = await captureSingleBlob(1080);
-          enterSendStage(blob, false);
+          if (state.dualCamMode) {
+            await captureDualCamSequence();
+          } else {
+            if (state.camTimerSec > 0) await runCountdownSeconds(state.camTimerSec);
+            state.dualMainCanvas = null;
+            state.dualPipCanvas = null;
+            const blob = await captureSingleBlob(1080);
+            enterSendStage(blob, false);
+          }
           if (state.pendingAiStyle) {
             const p = state.pendingAiStyle.prompt;
             state.pendingAiStyle = null;
@@ -3197,6 +3379,9 @@
         state.preUploadBlob = blob;
         state.preUploadPromise = uploadBlobToStorage(blob, false).catch(() => null);
       }
+      if ($("dualCamTools")) {
+        $("dualCamTools").style.display = (!isVideo && state.dualMainCanvas && state.dualPipCanvas) ? "flex" : "none";
+      }
       updateCaptionPillUI();
       updateQuotaBadges();
     }
@@ -3212,6 +3397,9 @@
       state.preUploadBlob = null;
       state.preUploadPromise = null;
       state.customThumbBlob = null;
+      state.dualMainCanvas = null;
+      state.dualPipCanvas = null;
+      if ($("dualCamTools")) $("dualCamTools").style.display = "none";
       if (state.originalBeforeAiUrl) { URL.revokeObjectURL(state.originalBeforeAiUrl); state.originalBeforeAiUrl = null; }
       state.originalBeforeAiBlob = null;
       if ($("aiCompareBadge")) $("aiCompareBadge").style.display = "none";
@@ -5059,6 +5247,7 @@
       { id: "gen_streak", icon: "🔥", name: "Chuỗi vàng" },
       { id: "breaking_news", icon: "🚨", name: "Tin nóng" },
       { id: "gen_quote", icon: "❝", name: "Trích dẫn" },
+      { id: "gen_palette", icon: "🎨", name: "Hút màu ảnh" },
       { id: "gen_link", icon: "🔗", name: "Gắn liên kết" },
       { id: "poll", icon: "📊", name: "Bình chọn" },
       { id: "gen_star_sign", icon: "♐", name: "Hoàng đạo" },
@@ -5085,6 +5274,173 @@
           showToast(`Đã đổi nền: ${found.label}`);
         });
       });
+    }
+
+    function hexContrastText(hex) {
+      const m = String(hex || "").replace("#", "");
+      if (m.length !== 6) return "#FFFFFF";
+      const r = parseInt(m.slice(0, 2), 16);
+      const g = parseInt(m.slice(2, 4), 16);
+      const b = parseInt(m.slice(4, 6), 16);
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return lum > 0.62 ? "#111111" : "#FFFFFF";
+    }
+
+    function rgbToHex(r, g, b) {
+      return "#" + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("").toUpperCase();
+    }
+
+    async function extractDominantColorsFromBlob(blob, count = 4) {
+      const fallback = ["#FF6B6B", "#FFD166", "#06D6A0", "#118AB2"];
+      try {
+        const c = document.createElement("canvas");
+        c.width = 48; c.height = 48;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        if (state.isVideo) {
+          const vid = $("sendPreviewVid");
+          if (!vid || !vid.videoWidth) return fallback;
+          ctx.drawImage(vid, 0, 0, 48, 48);
+        } else if (blob) {
+          const url = URL.createObjectURL(blob);
+          try {
+            const img = await new Promise((resolve, reject) => {
+              const im = new Image();
+              im.onload = () => resolve(im);
+              im.onerror = reject;
+              im.src = url;
+            });
+            ctx.drawImage(img, 0, 0, 48, 48);
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        } else {
+          return fallback;
+        }
+
+        const data = ctx.getImageData(0, 0, 48, 48).data;
+        const buckets = new Map();
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 128) continue;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          const qr = Math.round(r / 24) * 24;
+          const qg = Math.round(g / 24) * 24;
+          const qb = Math.round(b / 24) * 24;
+          const key = `${qr},${qg},${qb}`;
+          const prev = buckets.get(key) || { r: 0, g: 0, b: 0, n: 0 };
+          prev.r += r; prev.g += g; prev.b += b; prev.n += 1;
+          buckets.set(key, prev);
+        }
+
+        const sorted = Array.from(buckets.values())
+          .map((bk) => ({ r: bk.r / bk.n, g: bk.g / bk.n, b: bk.b / bk.n, n: bk.n }))
+          .sort((a, b) => b.n - a.n);
+
+        const picked = [];
+        for (const col of sorted) {
+          const tooClose = picked.some((p) => {
+            const dr = p.r - col.r, dg = p.g - col.g, db = p.b - col.b;
+            return Math.sqrt(dr * dr + dg * dg + db * db) < 42;
+          });
+          if (!tooClose) picked.push(col);
+          if (picked.length >= count) break;
+        }
+        if (picked.length < count) {
+          for (const col of sorted) {
+            if (picked.length >= count) break;
+            if (!picked.includes(col)) picked.push(col);
+          }
+        }
+        const hexes = picked.map((p) => rgbToHex(p.r, p.g, p.b));
+        while (hexes.length < count) hexes.push(fallback[hexes.length]);
+        return hexes.slice(0, count);
+      } catch {
+        return fallback;
+      }
+    }
+
+    async function blobToSmallJpegBase64(blob, maxDim = 512) {
+      const c = document.createElement("canvas");
+      const ctx = c.getContext("2d");
+      if (state.isVideo) {
+        const vid = $("sendPreviewVid");
+        if (!vid || !vid.videoWidth) return "";
+        const scale = Math.min(1, maxDim / Math.max(vid.videoWidth, vid.videoHeight));
+        c.width = Math.max(64, Math.round(vid.videoWidth * scale));
+        c.height = Math.max(64, Math.round(vid.videoHeight * scale));
+        ctx.drawImage(vid, 0, 0, c.width, c.height);
+        return c.toDataURL("image/jpeg", 0.78).split(",")[1] || "";
+      }
+      if (!blob) return "";
+      const url = URL.createObjectURL(blob);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = url;
+        });
+        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        c.width = Math.max(64, Math.round(img.naturalWidth * scale));
+        c.height = Math.max(64, Math.round(img.naturalHeight * scale));
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        return c.toDataURL("image/jpeg", 0.78).split(",")[1] || "";
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    const AI_NEWS_FALLBACKS = [
+      "TIN NÓNG: Phát hiện nhân vật chính đang cực kỳ uy tín hôm nay",
+      "TIN NÓNG: Thời tiết hôm nay đẹp lạ thường, đề nghị ra đường ngay",
+      "TIN NÓNG: Năng lượng tích cực vừa tăng vọt 200% tại khu vực này",
+      "TIN NÓNG: Một khoảnh khắc quá đỉnh vừa được ghi lại trực tiếp",
+      "TIN NÓNG: Cảnh báo mức độ dễ thương vượt ngưỡng cho phép"
+    ];
+    const AI_QUOTE_FALLBACKS = [
+      "Đừng cố làm người hoàn hảo, hãy làm người hạnh phúc — Đen Vâu",
+      "Muốn ngồi ở vị trí không ai ngồi được, phải chịu cảm giác không ai chịu được — Sơn Tùng M-TP",
+      "Sống trong đời sống cần có một tấm lòng — Trịnh Công Sơn",
+      "Có những ngày chỉ cần bình yên thôi là đủ — Nguyễn Nhật Ánh",
+      "Điều quan trọng là không ngừng đặt câu hỏi — Albert Einstein",
+      "Nỗi đau là không thể tránh, nhưng khổ đau là sự lựa chọn — Haruki Murakami"
+    ];
+
+    async function generateAiCaptionForMode(modeId, btnEl) {
+      const isQuote = modeId === "gen_quote";
+      const origLabel = btnEl ? btnEl.textContent : "";
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "✨ AI đang nhìn ảnh & nghĩ câu..."; }
+      try {
+        const b64 = await blobToSmallJpegBase64(state.capturedBlob, 512);
+        let resultText = "";
+        if (b64) {
+          const res = await fetch(`${WORKER_URL}/ai/caption`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ imageBase64: b64, mode: isQuote ? "quote" : "breaking_news" })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.text) resultText = String(data.text).trim();
+        }
+        if (!resultText) {
+          const bank = isQuote ? AI_QUOTE_FALLBACKS : AI_NEWS_FALLBACKS;
+          resultText = bank[Math.floor(Math.random() * bank.length)];
+          showToast("Đã gợi ý nhanh (chế độ dự phòng)!");
+        } else {
+          showToast(isQuote ? "✨ AI đã chọn trích dẫn hợp ảnh!" : "✨ AI đã viết xong Tin nóng!");
+        }
+        state.caption.text = resultText;
+        if ($("dynCapText")) $("dynCapText").value = resultText;
+        updateCaptionPillUI();
+      } catch {
+        const bank = isQuote ? AI_QUOTE_FALLBACKS : AI_NEWS_FALLBACKS;
+        const pick = bank[Math.floor(Math.random() * bank.length)];
+        state.caption.text = pick;
+        if ($("dynCapText")) $("dynCapText").value = pick;
+        updateCaptionPillUI();
+        showToast("Đã dùng gợi ý nhanh khi AI tạm bận!");
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = origLabel; }
+      }
     }
 
     function openDynamicCapPanel(modeId) {
@@ -5222,6 +5578,65 @@
         return;
       }
 
+      if (modeId === "gen_palette") {
+        panel.innerHTML = `<div style="font-size:12px;color:var(--muted);">🎨 Đang hút 4 màu chủ đạo từ ảnh...</div>`;
+        panel.classList.add("open");
+        extractDominantColorsFromBlob(state.capturedBlob, 4).then((cols) => {
+          const combos = [
+            { label: "Chủ đạo 1→2", colors: [cols[0], cols[1]] },
+            { label: "Màu 2→3", colors: [cols[1], cols[2]] },
+            { label: "Màu 3→4", colors: [cols[2], cols[3]] },
+            { label: "Tương phản 1→4", colors: [cols[0], cols[3]] }
+          ];
+          state.caption.icon = state.caption.icon || "🎨";
+          state.caption.colors = combos[0].colors;
+          state.caption.textColor = hexContrastText(combos[0].colors[0]);
+          if (!state.caption.text.trim()) state.caption.text = "Vibe hôm nay";
+          updateCaptionPillUI();
+
+          panel.innerHTML = `
+            <div style="font-size:12px;font-weight:800;color:var(--gold);">🎨 4 màu chủ đạo rút từ ảnh (chạm để đổi nền)</div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="dynCapIcon" class="field-input" style="width:62px;padding:7px;text-align:center;font-size:13px;" placeholder="Icon" value="${state.caption.icon}" />
+              <input id="dynCapText" class="field-input" style="flex:1;padding:7px 10px;font-size:13px;" placeholder="Nhập caption theo màu ảnh..." value="${state.caption.text.replace(/"/g, "&quot;")}" />
+            </div>
+            <div class="palette-swatch-row">
+              ${cols.map((hex, i) => `
+                <button class="palette-swatch-btn" data-phex="${hex}" style="background:${hex};color:${hexContrastText(hex)};">
+                  <span class="palette-dot" style="background:${hex};"></span>Màu ${i + 1}
+                </button>
+              `).join("")}
+            </div>
+            <div class="palette-swatch-row">
+              ${combos.map((cb, idx) => `
+                <button class="palette-swatch-btn" data-pcombo="${idx}" style="background:linear-gradient(90deg,${cb.colors[0]},${cb.colors[1]});color:${hexContrastText(cb.colors[0])};">
+                  ${cb.label}
+                </button>
+              `).join("")}
+            </div>
+          `;
+          $("dynCapIcon")?.addEventListener("input", (e) => { state.caption.icon = e.target.value; updateCaptionPillUI(); });
+          $("dynCapText")?.addEventListener("input", (e) => { state.caption.text = e.target.value; updateCaptionPillUI(); });
+          panel.querySelectorAll("[data-phex]").forEach((b) => {
+            b.addEventListener("click", () => {
+              const hex = b.dataset.phex;
+              state.caption.colors = [hex, hex];
+              state.caption.textColor = hexContrastText(hex);
+              updateCaptionPillUI();
+            });
+          });
+          panel.querySelectorAll("[data-pcombo]").forEach((b) => {
+            b.addEventListener("click", () => {
+              const cb = combos[parseInt(b.dataset.pcombo, 10)] || combos[0];
+              state.caption.colors = cb.colors;
+              state.caption.textColor = hexContrastText(cb.colors[0]);
+              updateCaptionPillUI();
+            });
+          });
+        });
+        return;
+      }
+
       const defaults = {
         standard: { icon: "", placeholder: "Nhập lời nhắn bất kỳ...", def: "" },
         breaking_news: { icon: "🚨", placeholder: "TIN NÓNG: Đang có biến...", def: "TIN NÓNG" },
@@ -5240,15 +5655,22 @@
       state.caption.text = cfg.def;
       updateCaptionPillUI();
 
+      const aiBtnHtml = (modeId === "breaking_news")
+        ? `<button id="btnAiGenCaption" class="ai-cap-gen-btn">✨ AI nhìn ảnh viết Tin nóng</button>`
+        : (modeId === "gen_quote"
+          ? `<button id="btnAiGenCaption" class="ai-cap-gen-btn">✨ AI chọn Trích dẫn Idol / Tác giả hợp ảnh</button>`
+          : "");
       panel.innerHTML = `
         <div style="display:flex;gap:8px;align-items:center;">
           <input id="dynCapIcon" class="field-input" style="width:66px;padding:8px;text-align:center;font-size:13px;" placeholder="Icon" value="${state.caption.icon}" />
           <input id="dynCapText" class="field-input" style="flex:1;padding:8px 11px;font-size:13px;" placeholder="${cfg.placeholder}" value="${state.caption.text}" />
         </div>
+        ${aiBtnHtml}
       `;
       panel.classList.add("open");
       $("dynCapIcon")?.addEventListener("input", (e) => { state.caption.icon = e.target.value; updateCaptionPillUI(); });
       $("dynCapText")?.addEventListener("input", (e) => { state.caption.text = e.target.value; updateCaptionPillUI(); });
+      $("btnAiGenCaption")?.addEventListener("click", (e) => generateAiCaptionForMode(modeId, e.currentTarget));
     }
 
     function renderCaptionPresets(query = "") {
@@ -6054,6 +6476,26 @@
         state.camTimerSec = next;
         $("btnCamTimer").textContent = next ? `⏱️ ${next}s` : "⏱️ Tắt";
         $("btnCamTimer").classList.toggle("on", next > 0);
+      });
+      $("btnDualCam")?.addEventListener("click", () => {
+        state.dualCamMode = !state.dualCamMode;
+        $("btnDualCam").classList.toggle("on", state.dualCamMode);
+        $("btnDualCam").textContent = state.dualCamMode ? "📸 2 Cam: Bật" : "📸 2 Cam";
+        showToast(state.dualCamMode ? "Đã bật Dual-Cam (chụp cam 1 rồi tự lật sang cam 2)" : "Đã tắt Dual-Cam");
+      });
+      $("btnDualSwap")?.addEventListener("click", async () => {
+        if (!state.dualMainCanvas || !state.dualPipCanvas) return;
+        const tmp = state.dualMainCanvas;
+        state.dualMainCanvas = state.dualPipCanvas;
+        state.dualPipCanvas = tmp;
+        const blob = await composeDualCamBlob(state.dualMainCanvas, state.dualPipCanvas, state.dualPipCorner, 1080);
+        enterSendStage(blob, false);
+      });
+      $("btnDualCorner")?.addEventListener("click", async () => {
+        if (!state.dualMainCanvas || !state.dualPipCanvas) return;
+        state.dualPipCorner = (state.dualPipCorner + 1) % 4;
+        const blob = await composeDualCamBlob(state.dualMainCanvas, state.dualPipCanvas, state.dualPipCorner, 1080);
+        enterSendStage(blob, false);
       });
       $("boothStyleAuto").addEventListener("click", () => {
         state.boothCaptureStyle = "auto";
