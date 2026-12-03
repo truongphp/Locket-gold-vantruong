@@ -1803,6 +1803,107 @@
     .polaroid-note-input:focus {
       border-color: var(--gold);
     }
+    /* Full-Screen Chat Overlay */
+    .chat-full-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: #0b0a09;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+    }
+    .chat-full-backdrop.open {
+      display: flex;
+      animation: fadeIn 0.2s var(--spring);
+    }
+    .chat-full-shell {
+      width: 100%;
+      max-width: 460px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      background: radial-gradient(circle at 50% -10%, #201c16 0%, #0b0a09 45%);
+    }
+    .chat-full-header {
+      flex-shrink: 0;
+      height: 56px;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .chat-full-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .chat-full-footer {
+      flex-shrink: 0;
+      padding: 10px 14px 12px;
+      display: flex;
+      gap: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(14, 13, 12, 0.92);
+    }
+    .chat-moment-deleted {
+      width: 150px;
+      height: 110px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px dashed rgba(255, 255, 255, 0.18);
+      color: var(--muted);
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 10px;
+      margin-bottom: 6px;
+    }
+    .friend-filter-btn {
+      width: 100%;
+      height: 40px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .friend-filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .friend-filter-row.active {
+      border-color: var(--gold);
+      background: rgba(245, 184, 0, 0.14);
+    }
+    .zodiac-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
   </style>
 </head>
 <body>
@@ -1828,6 +1929,7 @@
       </label>
       <button id="loginSubmitBtn" class="btn-primary">Đăng nhập Locket</button>
       <div id="loginStatus" style="font-size:12px;color:var(--danger);text-align:center;"></div>
+      <div style="font-size:11px;color:var(--muted);text-align:center;line-height:1.4;">Bản web chia sẻ không chính thức — kết nối qua proxy riêng.</div>
     </div>
   </div>
 
@@ -2041,11 +2143,10 @@
             </div>
             <button id="btnReloadGrid" class="btn-secondary" style="padding:9px 14px;font-size:15px;flex-shrink:0;" title="Tải lại">↻</button>
           </div>
-          <div class="seg-tabs" style="display:flex;width:100%;padding:3px;">
-            <button class="seg-tab active" data-hfilter="all" style="flex:1;padding:8px 10px;font-size:12.5px;">Tất cả</button>
-            <button class="seg-tab" data-hfilter="mine" style="flex:1;padding:8px 10px;font-size:12.5px;">Tôi</button>
-            <button class="seg-tab" data-hfilter="friends" style="flex:1;padding:8px 10px;font-size:12.5px;">Bạn</button>
-          </div>
+          <button id="btnHistoryFriendFilter" class="friend-filter-btn" type="button">
+            <span id="historyFilterLabel">👥 Mọi người</span>
+            <svg class="ico" style="width:16px;height:16px;opacity:0.75;" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
         </div>
         <div id="feedContainer" class="feed-snap-list" style="display:none;"></div>
         <div id="gridContainer" class="grid-3col"></div>
@@ -2114,6 +2215,22 @@
             <span class="cam-pill-mini"><span id="profFriendCount">0</span> người bạn</span>
             <span class="cam-pill-mini">AI hôm nay: <span id="profAiQuota">2/2</span></span>
           </div>
+        </div>
+
+        <div class="card-box" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:14px;font-weight:800;">Chỉnh sửa hồ sơ Locket</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="profEditFirst" class="field-input" style="padding:9px 12px;font-size:13px;" placeholder="Tên (First name)" />
+            <input id="profEditLast" class="field-input" style="padding:9px 12px;font-size:13px;" placeholder="Họ (Last name)" />
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label class="btn-secondary" style="flex:1;text-align:center;cursor:pointer;">
+              🖼️ Đổi ảnh đại diện
+              <input id="profEditAvatarInput" type="file" accept="image/*" style="display:none;" />
+            </label>
+            <button id="btnSaveProfile" class="btn-primary" style="width:auto;padding:10px 18px;font-size:13px;">Lưu tên</button>
+          </div>
+          <div id="profEditStatus" style="font-size:11.5px;color:var(--muted);">Đổi tên hiển thị hoặc ảnh hồ sơ trực tiếp lên Locket.</div>
         </div>
 
         <div class="card-box" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
@@ -2256,19 +2373,38 @@
     </div>
   </div>
 
-  <!-- BOTTOM SHEET: CHAT CONVERSATION REPLY -->
-  <div id="chatReplySheet" class="sheet-backdrop">
-    <div class="sheet-panel">
-      <div class="sheet-handle"></div>
-      <div style="display:flex;align-items:center;justify-content:space-between;">
-        <div id="chatReplyTitle" style="font-size:15px;font-weight:800;">Trò chuyện</div>
-        <button id="btnCloseChatReply" class="btn-secondary">Đóng</button>
+  <!-- FULL-SCREEN CHAT VIEW -->
+  <div id="chatReplySheet" class="chat-full-backdrop">
+    <div class="chat-full-shell">
+      <div class="chat-full-header">
+        <button id="btnCloseChatReply" class="glass-circle" style="width:36px;height:36px;" title="Quay lại">
+          <svg class="ico" style="width:18px;height:18px;" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div id="chatReplyAvatar" class="feed-avt">💬</div>
+        <div style="flex:1;min-width:0;">
+          <div id="chatReplyTitle" style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Trò chuyện</div>
+          <div id="chatReplySub" style="font-size:11px;color:var(--muted);">Tin nhắn Locket</div>
+        </div>
+        <button id="btnReloadActiveChat" class="glass-circle" style="width:34px;height:34px;" title="Tải lại tin nhắn">↻</button>
       </div>
-      <div id="chatReplyBody" class="card-box" style="display:flex;flex-direction:column;gap:8px;font-size:13px;max-height:52vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;"></div>
-      <div id="chatReplyInputRow" style="display:flex;gap:8px;flex-shrink:0;">
-        <input id="chatReplyInput" class="field-input" placeholder="Nhập tin nhắn trả lời..." style="flex:1;" />
+      <div id="chatReplyBody" class="chat-full-body"></div>
+      <div id="chatReplyInputRow" class="chat-full-footer">
+        <input id="chatReplyInput" class="field-input" placeholder="Gửi tin nhắn..." style="flex:1;border-radius:999px;" />
         <button id="btnSendChatReply" class="btn-primary" style="width:auto;padding:0 18px;">Gửi</button>
       </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET: PER-FRIEND HISTORY FILTER -->
+  <div id="historyFilterSheet" class="sheet-backdrop">
+    <div class="sheet-panel" style="max-height:78dvh;">
+      <div class="sheet-handle"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:16px;font-weight:800;">Lọc theo bạn bè</span>
+        <button id="btnCloseHistoryFilter" class="btn-secondary">Đóng</button>
+      </div>
+      <input id="historyFilterSearch" class="field-input" style="padding:9px 12px;font-size:13px;" placeholder="Tìm tên bạn bè..." />
+      <div id="historyFilterList" class="sheet-scroll"></div>
     </div>
   </div>
 
@@ -2331,13 +2467,18 @@
         <span style="font-size:16px;font-weight:800;">Bạn bè &amp; Kết bạn</span>
         <button id="btnCloseFriendsSheet" class="btn-secondary">Đóng</button>
       </div>
-      <div class="seg-tabs" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr);">
-        <button id="frTabList" class="seg-tab active">Danh sách</button>
-        <button id="frTabReqs" class="seg-tab">Lời mời</button>
-        <button id="frTabSearch" class="seg-tab">Tìm bạn</button>
+      <div class="seg-tabs" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);">
+        <button id="frTabList" class="seg-tab active" style="padding:6px 4px;font-size:11.5px;">Danh sách</button>
+        <button id="frTabReqs" class="seg-tab" style="padding:6px 4px;font-size:11.5px;">Lời mời</button>
+        <button id="frTabSent" class="seg-tab" style="padding:6px 4px;font-size:11.5px;">Đã gửi</button>
+        <button id="frTabSearch" class="seg-tab" style="padding:6px 4px;font-size:11.5px;">Tìm bạn</button>
       </div>
-      <div id="frPanelList" class="sheet-scroll"></div>
+      <div id="frPanelListWrap" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;">
+        <input id="frListSearch" class="field-input" style="padding:8px 12px;font-size:13px;" placeholder="Tìm nhanh trong danh sách bạn bè..." />
+        <div id="frPanelList" class="sheet-scroll"></div>
+      </div>
       <div id="frPanelReqs" class="sheet-scroll" style="display:none;"></div>
+      <div id="frPanelSent" class="sheet-scroll" style="display:none;"></div>
       <div id="frPanelSearch" class="sheet-scroll" style="display:none;">
         <div style="display:flex;gap:8px;">
           <input id="frSearchInput" class="field-input" style="flex:1;padding:9px 12px;font-size:13px;" placeholder="Nhập @username để tìm..." />
@@ -2350,13 +2491,12 @@
 
   <script>
     const WORKER_URL = "https://weathered-wave-12cc.noobnopro2007.workers.dev";
-    const ADMIN_PIN = "dzvcl";
     const DAILY_AI_LIMIT = 2;
     const SHARE_MAX_BURST = 15;
     const SHARE_GRID_PAGE_SIZE = 24;
     const SHARE_CAL_MAX_PAGES = 50;
 
-    const COLOR_PRESETS = [{"id": "em_nho_anhh", "name": "💕 Hồng Đào Ngọt (em nhớ anhh)", "colors": ["#FF6B81", "#FF8E9E", "#FFB3C6"], "text_color": "#8C1938", "sample_icon": "🥺", "sample_text": "em nhớ anhh"}, {"id": "nho_anh_phien", "name": "💕 Hồng Tím Pastel (nhớ anh hơi phiền)", "colors": ["#F0B5CB", "#F6D0DF", "#DCCAF0"], "text_color": "#70445A", "sample_icon": "🥺", "sample_text": "nhớ anh tới mức hơi phiền"}, {"id": "i_love_you", "name": "💗 Hồng Phấn Sáng (i love you)", "colors": ["#FF8FAB", "#FFC2D1", "#FFE5EC"], "text_color": "#8A304F", "sample_icon": "💗", "sample_text": "i love you"}, {"id": "yeu_cuc_dang", "name": "🎀 Hồng Kem Sữa (yêu cục dàng)", "colors": ["#F2B5C8", "#F8D5D9", "#F6E5D2"], "text_color": "#754454", "sample_icon": "🎀", "sample_text": "yêu cục dàng"}, {"id": "yeu_emmm", "name": "💗 Hồng Oải Hương (Yeu Emmm)", "colors": ["#F2AFC6", "#F7C9D9", "#E5CFF4"], "text_color": "#70445C", "sample_icon": "💗", "sample_text": "Yeu Emmm"}, {"id": "yeu_anhhh", "name": "🫶 Xanh Tím Pastel (Yeu Anhhh)", "colors": ["#B8C9F2", "#D5DDF8", "#E8CFF0"], "text_color": "#414C72", "sample_icon": "🫶", "sample_text": "Yeu Anhhh"}, {"id": "baby_love", "name": "🧸 Hồng Neon Đậm (Baby Love)", "colors": ["#FFB6C1", "#FF69B4", "#FF1493"], "text_color": "#FFFFFF", "sample_icon": "🧸", "sample_text": "Baby Love 💖"}, {"id": "muon_duoc_om", "name": "🫂 Hồng Phớt Mây (Muốn được ôm)", "colors": ["#FF9A9E", "#FECFEF"], "text_color": "#FFFFFF", "sample_icon": "🫂", "sample_text": "Muốn được ôm"}, {"id": "me_anh_me_ngu", "name": "💤 Tím Khói Mơ Màng (mê anh hơn mê ngủ)", "colors": ["#C4C8EF", "#DED3F4", "#EBCDE4"], "text_color": "#4F4770", "sample_icon": "💤", "sample_text": "mê anh hơn mê ngủ"}, {"id": "iu_thi_noi", "name": "🤭 Vàng Bơ Ấm (iu thì nói)", "colors": ["#FFD166", "#FFE8A3", "#FFF3D0"], "text_color": "#704510", "sample_icon": "🤭", "sample_text": "iu thì nói, đừng có ngại"}, {"id": "iu_hong_thi_bao", "name": "🎀 Đỏ Cam San Hô (iu hong thì bảo)", "colors": ["#FF6B6B", "#FF9999", "#FFD1C9"], "text_color": "#812626", "sample_icon": "🎀", "sample_text": "iu hong thì bảo"}, {"id": "anh_thuong_em", "name": "🥹 Xanh Băng Trong Trẻo (anh có thương em)", "colors": ["#A0C4FF", "#BDE0FE", "#DFF3FF"], "text_color": "#23466F", "sample_icon": "🥹", "sample_text": "anh có thương em thiệt hong"}, {"id": "yeu_em_nhiem_vu", "name": "🫡 Xanh Bạc Hà Nhạt (nhiệm vụ cả đời)", "colors": ["#B7E4C7", "#D8F3DC", "#F0FFF1"], "text_color": "#24563A", "sample_icon": "🫡", "sample_text": "yêu em là nhiệm vụ cả đời"}, {"id": "crush_nhin", "name": "🫠 Tím Mộng Mơ (crush nhìn một cái)", "colors": ["#CDB4DB", "#E2CFEA", "#F3E5F5"], "text_color": "#593B68", "sample_icon": "🫠", "sample_text": "crush nhìn em một cái là xong"}, {"id": "ngoai_le_cua_em", "name": "🫶 Xanh Ngọc Bích (ngoại lệ của em)", "colors": ["#80CBC4", "#B2DFDB", "#E0F2F1"], "text_color": "#205953", "sample_icon": "🫶", "sample_text": "anh là ngoại lệ của em"}, {"id": "dang_ban_tuong_tu", "name": "💭 Xanh Đại Dương Sâu (Đang bận tương tư)", "colors": ["#1A2980", "#26D0CE"], "text_color": "#FFFFFF", "sample_icon": "💭", "sample_text": "Đang bận tương tư"}, {"id": "mac_bay_tinh_yeu", "name": "💘 Hồng Phấn Chữ Đen (Mắc bẫy tình yêu)", "colors": ["#EE9CA7", "#FFDDE1"], "text_color": "#111111", "sample_icon": "💘", "sample_text": "Mắc bẫy tình yêu"}, {"id": "wedding_time", "name": "💍 Hồng Đỏ Lễ Cưới (Wedding Time)", "colors": ["#FFE4E1", "#E73C7E"], "text_color": "#FFFFFF", "sample_icon": "💍", "sample_text": "Wedding Time!"}, {"id": "tuong_love_hoa_ra_lop", "name": "❤️🩹 Đỏ Rượu Chát (Tưởng love hoá ra lốp)", "colors": ["#C9184A", "#FF4D6D", "#FFB3C6"], "text_color": "#64152F", "sample_icon": "❤️🩹", "sample_text": "Tưởng love hoá ra lốp"}, {"id": "halloween_2026", "name": "🎃 Đen Cam Bí Ngô (Halloween)", "colors": ["#150804", "#C8540D"], "text_color": "#FFB182", "sample_icon": "🎃", "sample_text": "Halloween"}, {"id": "autumn_2026", "name": "🍂 Vàng Cam Mùa Thu (Xin chào Mùa Thu)", "colors": ["#FFE0A0", "#F6A53A"], "text_color": "#FFFFFF", "sample_icon": "🍂", "sample_text": "Xin chào Mùa Thu"}, {"id": "christmas_eve_2026", "name": "🕯️ Xanh Thông Giáng Sinh", "colors": ["#2FA85F", "#176B3A"], "text_color": "#FFFFFF", "sample_icon": "🕯️", "sample_text": "Giáng sinh an lành"}, {"id": "christmas_day_2026", "name": "🎄 Đỏ Nhung Giáng Sinh", "colors": ["#E53935", "#A81818"], "text_color": "#FFFFFF", "sample_icon": "🎄", "sample_text": "Giáng sinh an lành"}, {"id": "new_years_eve_2026", "name": "🥂 Vàng Champagne (Năm mới)", "colors": ["#FFC64B", "#FFEDBF"], "text_color": "#643F00", "sample_icon": "🥂", "sample_text": "Xin chào 2027!"}, {"id": "new_years_day_2027", "name": "💫 Tím Điện Tử (New Year Galaxy)", "colors": ["#3B00EC", "#823FFF"], "text_color": "#FFFFFF", "sample_icon": "💫", "sample_text": "Xin chào 2027!"}, {"id": "party_time", "name": "🪩 Xanh Cyan Pha Vàng Chanh", "colors": ["#5EFFF5", "#FCFF57"], "text_color": "#111111", "sample_icon": "🪩", "sample_text": "Party Time!"}, {"id": "good_morning", "name": "☀️ Cam Vàng Bình Minh", "colors": ["#EF7402", "#EABF0F"], "text_color": "#FFFFFF", "sample_icon": "☀️", "sample_text": "Good morning"}, {"id": "goodnight", "name": "🌙 Tím Chàm Đêm Khuya", "colors": ["#370C6F", "#575CD4"], "text_color": "#FFFFFF", "sample_icon": "🌙", "sample_text": "Goodnight"}, {"id": "quangthanh06", "name": "💻 Xanh Băng - Ngọc - Tím", "colors": ["#B8E7FF", "#A8F5D0", "#DCCBFF"], "text_color": "#183153", "sample_icon": "💻", "sample_text": "By Văn Trường"}, {"id": "coffee_time", "name": "☕ Nâu Espresso", "colors": ["#4E342E", "#8D6E63"], "text_color": "#FFFFFF", "sample_icon": "☕", "sample_text": "Coffee Time!"}, {"id": "cinema_time", "name": "🎬 Xanh Đen Điện Ảnh", "colors": ["#1A237E", "#455A64"], "text_color": "#FFFFFF", "sample_icon": "🎬", "sample_text": "Cinema Time!"}, {"id": "co_tien_lam_phien", "name": "💰 Có tiền làm phiền thiên hạ", "colors": ["#0F0C29", "#302B63", "#F7971E", "#FFD200"], "text_color": "#FFFFFF", "sample_icon": "💰", "sample_text": "Có tiền làm phiền thiên hạ"}, {"id": "roi_let_luon", "name": "💅 Cầu Vồng Pastel 4 Màu", "colors": ["#FF9A9E", "#FECFEF", "#FBC2EB", "#A6C1EE"], "text_color": "#111111", "sample_icon": "💅", "sample_text": "rồi lét luôn"}, {"id": "roi_gay_luon", "name": "🌈 Neon Đa Sắc 4 Màu", "colors": ["#FF6EC7", "#7873F5", "#4ADEDE", "#FFE66D"], "text_color": "#FFFFFF", "sample_icon": "🌈", "sample_text": "rồi gay luôn"}, {"id": "hong_drama", "name": "🍿 Hóng drama", "colors": ["#8A2387", "#E94057", "#F27121"], "text_color": "#FFFFFF", "sample_icon": "🍿", "sample_text": "Hóng drama"}, {"id": "co_bien", "name": "🚨 Có biến có biến", "colors": ["#FF512F", "#F09819", "#FFD200"], "text_color": "#FFFFFF", "sample_icon": "🚨", "sample_text": "Có biến có biến"}, {"id": "flex_den_hoi_tho_cuoi", "name": "💎 Flex đến hơi thở cuối", "colors": ["#F7971E", "#FFD200"], "text_color": "#111111", "sample_icon": "💎", "sample_text": "Flex đến hơi thở cuối"}, {"id": "overthinking_vai_chuong", "name": "🤯 Overthinking vãi chưởng", "colors": ["#2C3E50", "#4CA1AF"], "text_color": "#FFFFFF", "sample_icon": "🤯", "sample_text": "Overthinking vãi chưởng"}, {"id": "oach_xa_lach", "name": "🥬 oách xà lách", "colors": ["#11998E", "#38EF7D"], "text_color": "#FFFFFF", "sample_icon": "🥬", "sample_text": "oách xà lách"}, {"id": "xinh_dep_tuyet_voi", "name": "💅 Xinh đẹp tuyệt vời", "colors": ["#FC5C7D", "#6A82FB"], "text_color": "#FFFFFF", "sample_icon": "💅", "sample_text": "Xinh đẹp tuyệt vời"}, {"id": "tram_cam_nhe", "name": "🫠 Trầm cảm nhẹ", "colors": ["#1F1C2C", "#928DAB"], "text_color": "#FFFFFF", "sample_icon": "🫠", "sample_text": "Trầm cảm nhẹ"}, {"id": "hao_han", "name": "🗡️ Hảo hán", "colors": ["#114357", "#F29492"], "text_color": "#FFFFFF", "sample_icon": "🗡️", "sample_text": "Hảo hán"}, {"id": "cam_lanh", "name": "🤧 Cảm lạnh", "colors": ["#2193B0", "#6DD5ED"], "text_color": "#FFFFFF", "sample_icon": "🤧", "sample_text": "Cảm lạnh"}, {"id": "guc_nga", "name": "📉 Gục ngã", "colors": ["#3A1C71", "#D76D77"], "text_color": "#FFFFFF", "sample_icon": "📉", "sample_text": "Gục ngã"}, {"id": "tien_dinh", "name": "🌪️ Tiền đình", "colors": ["#C33764", "#1D2671"], "text_color": "#FFFFFF", "sample_icon": "🌪️", "sample_text": "Tiền đình"}, {"id": "luon_vui_tuoi", "name": "🤡 Luôn vui tươi", "colors": ["#00F2FE", "#4FACFE"], "text_color": "#FFFFFF", "sample_icon": "🤡", "sample_text": "Luôn vui tươi"}, {"id": "khong_cam_xuc", "name": "🗿 Không cảm xúc", "colors": ["#434343", "#000000"], "text_color": "#FFFFFF", "sample_icon": "🗿", "sample_text": "Không cảm xúc"}, {"id": "deadline_ruot", "name": "🔥 Deadline dí tụt quần", "colors": ["#ED213A", "#93291E"], "text_color": "#FFFFFF", "sample_icon": "🔥", "sample_text": "Deadline dí tụt quần"}, {"id": "ca_o_ran_doc", "name": "🐍 Cả ổ rắn độc", "colors": ["#0F2027", "#1B5E20", "#66BB6A"], "text_color": "#FFFFFF", "sample_icon": "🐍", "sample_text": "Cả ổ rắn độc"}, {"id": "chill_dem", "name": "🌙 Chill đêm muộn", "colors": ["#0F2027", "#203A43", "#2C5364"], "text_color": "#FFFFFF", "sample_icon": "🌙", "sample_text": "Chill đêm muộn"}, {"id": "ngu_di_ban_oi", "name": "😴 Ngủ đi mấy ní ơi", "colors": ["#141E30", "#243B55"], "text_color": "#E2E8F0", "sample_icon": "😴", "sample_text": "Ngủ đi mấy ní ơi"}, {"id": "nho_nguoi_yeu", "name": "💌 Nhớ ai đó quá", "colors": ["#FF758C", "#FF7EB3"], "text_color": "#FFFFFF", "sample_icon": "💌", "sample_text": "Nhớ ai đó quá"}, {"id": "doc_than_vui_tinh", "name": "😎 Độc thân vui tính", "colors": ["#667EEA", "#764BA2"], "text_color": "#FFFFFF", "sample_icon": "😎", "sample_text": "Độc thân vui tính"}, {"id": "het_pin_roi", "name": "🪫 Hết pin xã hội rồi", "colors": ["#232526", "#414345"], "text_color": "#FCA5A5", "sample_icon": "🪫", "sample_text": "Hết pin xã hội rồi"}, {"id": "overthinking", "name": "🌧️ Overthinking lúc 2h sáng", "colors": ["#1E3C72", "#2A5298"], "text_color": "#E0F2FE", "sample_icon": "🌧️", "sample_text": "Overthinking lúc 2h sáng"}, {"id": "tan_lam_roi", "name": "🛵 Tan làm rồi húuu", "colors": ["#F7971E", "#FFD200"], "text_color": "#111827", "sample_icon": "🛵", "sample_text": "Tan làm rồi húuu"}, {"id": "di_hoc_met_qua", "name": "📚 Đi học muốn xỉu", "colors": ["#373B44", "#4286F4"], "text_color": "#FFFFFF", "sample_icon": "📚", "sample_text": "Đi học muốn xỉu"}, {"id": "tra_sua_khong", "name": "🧋 Làm ly trà sữa không?", "colors": ["#D1913C", "#FFD194"], "text_color": "#1F2937", "sample_icon": "🧋", "sample_text": "Làm ly trà sữa không?"}, {"id": "ca_phe_sang", "name": "☕ Cà phê sáng tỉnh táo", "colors": ["#3E2723", "#6D4C41", "#A1887F"], "text_color": "#FFF8E1", "sample_icon": "☕", "sample_text": "Cà phê sáng tỉnh táo"}, {"id": "an_gi_bay_gio", "name": "🍜 Hôm nay ăn gì ta?", "colors": ["#FF512F", "#F09819"], "text_color": "#FFFFFF", "sample_icon": "🍜", "sample_text": "Hôm nay ăn gì ta?"}, {"id": "doi_bung_qua", "name": "🍔 Đói bụng cồn cào", "colors": ["#CB2D3E", "#EF473A"], "text_color": "#FFFFFF", "sample_icon": "🍔", "sample_text": "Đói bụng cồn cào"}, {"id": "nhau_khong", "name": "🍻 Lên kèo tối nay không?", "colors": ["#F2994A", "#F2C94C"], "text_color": "#111827", "sample_icon": "🍻", "sample_text": "Lên kèo tối nay không?"}, {"id": "luon_pho", "name": "🌃 Lượn phố hóng gió", "colors": ["#000428", "#004E92"], "text_color": "#FFFFFF", "sample_icon": "🌃", "sample_text": "Lượn phố hóng gió"}, {"id": "troi_dep_qua", "name": "🌤️ Nay trời đẹp xỉu", "colors": ["#56CCF2", "#2F80ED"], "text_color": "#FFFFFF", "sample_icon": "🌤️", "sample_text": "Nay trời đẹp xỉu"}, {"id": "check_in_xiu", "name": "📸 Check-in sương sương", "colors": ["#EC008C", "#FC6767"], "text_color": "#FFFFFF", "sample_icon": "📸", "sample_text": "Check-in sương sương"}, {"id": "mua_roi_nua_roi", "name": "☔ Lại mưa nữa rồi", "colors": ["#4B79A1", "#283E51"], "text_color": "#FFFFFF", "sample_icon": "☔", "sample_text": "Lại mưa nữa rồi"}, {"id": "cuoi_tuan_chill", "name": "🎉 Cuối tuần xõa thôi", "colors": ["#11998E", "#38EF7D"], "text_color": "#052E16", "sample_icon": "🎉", "sample_text": "Cuối tuần xõa thôi"}, {"id": "gym_thoi", "name": "💪 Độ body thôi nào", "colors": ["#1F1C2C", "#928DAB"], "text_color": "#FFFFFF", "sample_icon": "💪", "sample_text": "Độ body thôi nào"}, {"id": "game_khong", "name": "🎮 Làm ván game không?", "colors": ["#4776E6", "#8E54E9"], "text_color": "#FFFFFF", "sample_icon": "🎮", "sample_text": "Làm ván game không?"}, {"id": "chay_kpi", "name": "💻 Chạy KPI hộc bơ", "colors": ["#0F0C29", "#302B63", "#24243E"], "text_color": "#FFFFFF", "sample_icon": "💻", "sample_text": "Chạy KPI hộc bơ"}, {"id": "sinh_vien_ngheo", "name": "💸 Hết tiền rồi mấy ní", "colors": ["#434343", "#000000"], "text_color": "#FDE047", "sample_icon": "💸", "sample_text": "Hết tiền rồi mấy ní"}, {"id": "luong_ve_roi", "name": "🤑 Ting ting lương về", "colors": ["#134E5E", "#71B280"], "text_color": "#FFFFFF", "sample_icon": "🤑", "sample_text": "Ting ting lương về"}, {"id": "yeu_doi_qua", "name": "✨ Nay tự nhiên yêu đời", "colors": ["#FF9A9E", "#FAD0C4"], "text_color": "#1F2937", "sample_icon": "✨", "sample_text": "Nay tự nhiên yêu đời"}, {"id": "locket_cuti", "name": "✅ Locket xác nhận bạn cutii", "colors": ["#35B5E8", "#19A1D8"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Locket xác nhận bạn cutii"}, {"id": "locket_xinh", "name": "✅ Locket xác nhận bạn xjnh gái", "colors": ["#FFD45C", "#F5B91E"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Locket xác nhận bạn xjnh gái"}, {"id": "locket_dep", "name": "✅ Locket xác nhận bạn đẹp chai", "colors": ["#258DEB", "#1672D4"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Locket xác nhận bạn đẹp chai"}, {"id": "locket_dangiu", "name": "✅ Locket xác nhận bạn dangiu", "colors": ["#FF638B", "#F44772"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Locket xác nhận bạn dangiu"}, {"id": "gai_dep", "name": "✅ Đã xác minh bạn là gái đẹp", "colors": ["#FF91AE", "#F8759B"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Đã xác minh bạn là gái đẹp"}, {"id": "trai_dep", "name": "✅ Đã xác minh bạn là trai đẹp", "colors": ["#4A9FEF", "#267DD7"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Đã xác minh bạn là trai đẹp"}, {"id": "be_ngoan", "name": "✅ Đã xác nhận bạn là bé ngoan", "colors": ["#E9B9C5", "#D9A4B3"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Đã xác nhận bạn là bé ngoan"}, {"id": "tuyen_duong", "name": "✅ Locket tuyên dương bạn cute", "colors": ["#D94A77", "#B82D59"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Locket tuyên dương bạn cute"}, {"id": "cu", "name": "🐎 Cu 🐎", "colors": ["#FFD6A5", "#FFF1A8", "#FFC4D6"], "text_color": "#633B24", "sample_icon": "", "sample_text": "Cu 🐎"}, {"id": "tuat", "name": "🐕 Tuất", "colors": ["#2C1A0E", "#5D4037", "#D7A86E"], "text_color": "#FFFFFFE6", "sample_icon": "🐕", "sample_text": "Tuất"}, {"id": "snake_vibes", "name": "🐍 Snake Vibes", "colors": ["#2E7D32", "#66BB6A"], "text_color": "#FFFFFFE6", "sample_icon": "🐍", "sample_text": "Snake Vibes"}, {"id": "du_an_ma", "name": "👻 dự án ma", "colors": ["#263238", "#455A64"], "text_color": "#FFFFFFE6", "sample_icon": "👻", "sample_text": "dự án ma"}, {"id": "strangers", "name": "👁️ Người lạ", "colors": ["#1C1C1E", "#2C2C2E"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#0A84FF", "sample_text": "Người lạ"}, {"id": "genz_flex", "name": "📷 Mood: Chill 💅", "colors": ["#FF9A9E", "#FECFEF"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FF007F", "sample_text": "Mood: Chill 💅"}, {"id": "cho_anh_chut_thoi", "name": "❤️ Chờ anh chút thôi", "colors": ["#F4A6B7", "#F6BFA6", "#F8D9A0"], "text_color": "#593744", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#E85D75", "sample_text": "Chờ anh chút thôi"}, {"id": "cho_hun_mieng", "name": "😘 cho hun miếng coi", "colors": ["#F3AFC7", "#F8D0D8", "#F4C9BB"], "text_color": "#754252", "sample_icon": "😘", "sample_text": "cho hun miếng coi"}, {"id": "be_be_can_do", "name": "🎀 em bé cần được dỗ", "colors": ["#FF8FAB", "#FFC2D1", "#FFE5EC"], "text_color": "#812D4A", "sample_icon": "🎀", "sample_text": "em bé cần được dỗ"}, {"id": "minh_cuoi_nhau", "name": "💍 hông ấy mình cưới nhau đi", "colors": ["#F0B8CD", "#F7D4DF", "#E7C9EF"], "text_color": "#70465B", "sample_icon": "💍", "sample_text": "hông ấy mình cưới nhau đi"}, {"id": "cutie_pie", "name": "🎀 Cutie Pie 🌸", "colors": ["#FFDEE9", "#FFB6C1", "#FF9AA2"], "text_color": "#FFFFFFE6", "sample_icon": "🎀", "sample_text": "Cutie Pie 🌸"}, {"id": "ngoan_xinh_iu", "name": "💗 ngoan xinh iu của ai đây", "colors": ["#F3C1D4", "#F8DDE5", "#E8CFF0"], "text_color": "#71465D", "sample_icon": "💗", "sample_text": "ngoan xinh iu của ai đây"}, {"id": "hom_nay_slay", "name": "✨ hôm nay cũng slay", "colors": ["#C5B5E8", "#DDD0F2", "#F0C9DD"], "text_color": "#514368", "sample_icon": "sparkles", "icon_type": "sf_symbol", "icon_color": "#514368", "sample_text": "hôm nay cũng slay"}, {"id": "tinh_hoa_hoi_tu", "name": "✨ Tinh hoa hội tụ", "colors": ["#FFD700", "#FF8C00"], "text_color": "#000000E6", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#000000E6", "sample_text": "Tinh hoa hội tụ"}, {"id": "xinh_gai_an_phim_1", "name": "💅 Xinh gái ấn phím 1", "colors": ["#F77062", "#FE5196"], "text_color": "#FFFFFF", "sample_icon": "💅", "sample_text": "Xinh gái ấn phím 1"}, {"id": "xinh_la_tai_nang", "name": "🎀 xinh là một loại tài năng", "colors": ["#F0B5CA", "#F5D2DD", "#EAD1F0"], "text_color": "#70435B", "sample_icon": "🎀", "sample_text": "xinh là một loại tài năng"}, {"id": "dep_khong_ly_do", "name": "🪞 đẹp không cần lý do", "colors": ["#E5B7CD", "#F0D0DC", "#DCCCF0"], "text_color": "#67455C", "sample_icon": "🪞", "sample_text": "đẹp không cần lý do"}, {"id": "main_character", "name": "🎬 main character của cuộc đời mình", "colors": ["#D6B8E8", "#E8CDEB", "#F3D2D9"], "text_color": "#5A4366", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#5A4366", "sample_text": "main character của cuộc đời mình"}, {"id": "vibe_khong_phai_ai", "name": "🪩 vibe này ko phải ai cũng có", "colors": ["#80D8FF", "#A0F0E0", "#D9FFF5"], "text_color": "#174C58", "sample_icon": "🪩", "sample_text": "vibe này ko phải ai cũng có"}, {"id": "tui_khong_hon_thua", "name": "😎 tui không hơn thua, tui hơn hẳn", "colors": ["#8E2430", "#C0394B", "#F08A8E"], "text_color": "#FFFFFF", "sample_icon": "😎", "sample_text": "tui không hơn thua, tui hơn hẳn"}, {"id": "che_manh", "name": "👎 Chê mạnh", "colors": ["#FF4E50", "#F9D423"], "text_color": "#FFFFFF", "sample_icon": "👎", "sample_text": "Chê mạnh"}, {"id": "chua_du_wow", "name": "🎀 Chưa đủ wow", "colors": ["#FFD1DC", "#FFB7C5", "#FFE4E1"], "text_color": "#6E4254", "sample_icon": "🎀", "sample_text": "Chưa đủ wow"}, {"id": "dang_truc_tiep", "name": "🔴 ĐANG TRỰC TIẾP", "colors": [], "text_color": "#FFFFFFE6", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FF3B5C", "sample_text": "ĐANG TRỰC TIẾP"}, {"id": "quyet_khong_mat_chuoi", "name": "🔥 quyết k để mất chuỗi :))", "colors": ["#C6E2D2", "#D1E8C9", "#E2E9BD"], "text_color": "#46664C", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#78A77E", "sample_text": "quyết k để mất chuỗi :))"}, {"id": "10_diem", "name": "🏆 10 điểm không có nhưng", "colors": ["#F6D9A8", "#F4D1B0", "#EFD0C7"], "text_color": "#6D5436", "sample_icon": "🏆", "sample_text": "10 điểm không có nhưng"}, {"id": "cuoi_vcl_m_oi", "name": "😂 Cười vcl m oi", "colors": ["#F7971E", "#FFD200", "#FFEE58"], "text_color": "#000000E6", "sample_icon": "😂", "sample_text": "Cười vcl m oi"}, {"id": "so_ho_la_bao", "name": "🚨 sơ hở là báo", "colors": ["#F5B8A9", "#F6D0B2", "#E8BFCB"], "text_color": "#713F40", "sample_icon": "🚨", "sample_text": "sơ hở là báo"}, {"id": "bot_bao", "name": "🚨 bớt báo giùm cái", "colors": ["#7AA6C2", "#B0C9D9", "#DCE8EF"], "text_color": "#29485D", "sample_icon": "🚨", "sample_text": "bớt báo giùm cái"}, {"id": "et_o_et", "name": "🆘 ét ô ét", "colors": ["#F3C4C4", "#F1C9B9", "#EED9B9"], "text_color": "#704B48", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#C77D78", "sample_text": "ét ô ét"}, {"id": "an_noi_xa_lo", "name": "🤡 ăn nói xà lơ 🤡", "colors": ["#E8C6C6", "#EACBC1", "#EBD8C7"], "text_color": "#684B4B", "sample_icon": "🤡", "sample_text": "ăn nói xà lơ 🤡"}, {"id": "giam_suc_manh_con_tuong", "name": "🎮 Giảm sức mạnh con tướng", "colors": ["#4CAF50", "#00BCD4"], "text_color": "#FFFFFFE6", "sample_icon": "🎮", "sample_text": "Giảm sức mạnh con tướng"}, {"id": "boc_trung_sit_rit", "name": "🎁 Bóc trúng sít rịt", "colors": ["#9C27B0", "#7B1FA2"], "text_color": "#FFFFFFE6", "sample_icon": "🎁", "sample_text": "Bóc trúng sít rịt"}, {"id": "het_cuu_thiet", "name": "🫠 hết cứu thiệt chứ", "colors": ["#B8C9E8", "#D5D5F0", "#E9CDE0"], "text_color": "#454660", "sample_icon": "🫠", "sample_text": "hết cứu thiệt chứ"}, {"id": "toi_cong_chuyen", "name": "💀 tới công chuyện nữa rồi", "colors": ["#F2B5A7", "#F6D1B5", "#E9C2D5"], "text_color": "#634044", "sample_icon": "💀", "sample_text": "tới công chuyện nữa rồi"}, {"id": "xiu_ngang", "name": "💀 xĩu ngang xĩu dọc", "colors": ["#C0B7E5", "#D8D0F0", "#EACDE2"], "text_color": "#504567", "sample_icon": "💀", "sample_text": "xĩu ngang xĩu dọc"}, {"id": "nao_bao_tri", "name": "🧠 não đang bảo trì", "colors": ["#B8E0D2", "#D8EAD8", "#C9D9F0"], "text_color": "#35564F", "sample_icon": "🧠", "sample_text": "não đang bảo trì"}, {"id": "em_on_ap_luc", "name": "🥲 em ổn, ổn áp lực", "colors": ["#FFB26B", "#FFD08A", "#FFF0B5"], "text_color": "#70401F", "sample_icon": "🥲", "sample_text": "em ổn, ổn áp lực"}, {"id": "da_xem_chua_rep", "name": "📱 đã xem, chưa rep, đã đau", "colors": ["#2979FF", "#64B5F6", "#BBDEFB"], "text_color": "#15345C", "sample_icon": "📱", "sample_text": "đã xem, chưa rep, đã đau"}, {"id": "ua_alo", "name": "❓ Ủa alo", "colors": ["#FFB347", "#FFD166", "#FFF0A8"], "text_color": "#654018", "sample_icon": "questionmark", "icon_type": "sf_symbol", "icon_color": "#654018", "sample_text": "Ủa alo"}, {"id": "gac_buon_ngu", "name": "😴 gấc buồn ngủ", "colors": ["#C9D5EE", "#D8D5F0", "#E9D9EF"], "text_color": "#424B70", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#7888BD", "sample_text": "gấc buồn ngủ"}, {"id": "deadline_di", "name": "🏃 +1 máy bị deadline dí", "colors": ["#F1C6B8", "#EDCDB4", "#E7D8B8"], "text_color": "#694F40", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#C18A6E", "sample_text": "+1 máy bị deadline dí 🏃🏾♂️💨"}, {"id": "chay_vi", "name": "💸 cháy ví", "colors": ["#F2C4B6", "#EFC8B1", "#E9D2B8"], "text_color": "#6B4B3E", "sample_icon": "💸", "sample_text": "cháy ví"}, {"id": "nhiem_vu_di_ngu", "name": "🫡 nhiệm vụ hệ thống: đi ngủ", "colors": ["#172554", "#334EAC", "#91A7FF"], "text_color": "#FFFFFF", "sample_icon": "🫡", "sample_text": "nhiệm vụ hệ thống: đi ngủ"}, {"id": "pin_nguoi_dung_con_1", "name": "🚨 cảnh báo: pin người dùng còn 1%", "colors": ["#D62828", "#F77F00", "#FCBF49"], "text_color": "#651515", "sample_icon": "🚨", "sample_text": "cảnh báo: pin người dùng còn 1%"}, {"id": "mai_tinh_nay_ngu", "name": "💀 mai tính, nay ngủ", "colors": ["#343A40", "#6C757D", "#ADB5BD"], "text_color": "#FFFFFF", "sample_icon": "💀", "sample_text": "mai tính, nay ngủ"}, {"id": "lanh_thay_me", "name": "❄️ lạnh thấy mẹ 🥶", "colors": ["#BEDCEB", "#C9E5EE", "#D9E9EF"], "text_color": "#405D70", "sample_icon": "snowflake", "icon_type": "sf_symbol", "icon_color": "#6D9DB8", "sample_text": "lạnh thấy mẹ 🥶"}];
+    const COLOR_PRESETS = [{"id": "em_nho_anhh", "name": "💕 Hồng Đào Ngọt (em nhớ anhh)", "colors": ["#FF6B81", "#FF8E9E", "#FFB3C6"], "text_color": "#8C1938", "sample_icon": "🥺", "sample_text": "em nhớ anhh"}, {"id": "nho_anh_phien", "name": "💕 Hồng Tím Pastel (nhớ anh hơi phiền)", "colors": ["#F0B5CB", "#F6D0DF", "#DCCAF0"], "text_color": "#70445A", "sample_icon": "🥺", "sample_text": "nhớ anh tới mức hơi phiền"}, {"id": "i_love_you", "name": "💗 Hồng Phấn Sáng (i love you)", "colors": ["#FF8FAB", "#FFC2D1", "#FFE5EC"], "text_color": "#8A304F", "sample_icon": "💗", "sample_text": "i love you"}, {"id": "yeu_cuc_dang", "name": "🎀 Hồng Kem Sữa (yêu cục dàng)", "colors": ["#F2B5C8", "#F8D5D9", "#F6E5D2"], "text_color": "#754454", "sample_icon": "🎀", "sample_text": "yêu cục dàng"}, {"id": "yeu_emmm", "name": "💗 Hồng Oải Hương (Yeu Emmm)", "colors": ["#F2AFC6", "#F7C9D9", "#E5CFF4"], "text_color": "#70445C", "sample_icon": "💗", "sample_text": "Yeu Emmm"}, {"id": "yeu_anhhh", "name": "🫶 Xanh Tím Pastel (Yeu Anhhh)", "colors": ["#B8C9F2", "#D5DDF8", "#E8CFF0"], "text_color": "#414C72", "sample_icon": "🫶", "sample_text": "Yeu Anhhh"}, {"id": "baby_love", "name": "🧸 Hồng Neon Đậm (Baby Love)", "colors": ["#FFB6C1", "#FF69B4", "#FF1493"], "text_color": "#FFFFFF", "sample_icon": "🧸", "sample_text": "Baby Love 💖"}, {"id": "muon_duoc_om", "name": "🫂 Hồng Phớt Mây (Muốn được ôm)", "colors": ["#FF9A9E", "#FECFEF"], "text_color": "#FFFFFF", "sample_icon": "🫂", "sample_text": "Muốn được ôm"}, {"id": "me_anh_me_ngu", "name": "💤 Tím Khói Mơ Màng (mê anh hơn mê ngủ)", "colors": ["#C4C8EF", "#DED3F4", "#EBCDE4"], "text_color": "#4F4770", "sample_icon": "💤", "sample_text": "mê anh hơn mê ngủ"}, {"id": "iu_thi_noi", "name": "🤭 Vàng Bơ Ấm (iu thì nói)", "colors": ["#FFD166", "#FFE8A3", "#FFF3D0"], "text_color": "#704510", "sample_icon": "🤭", "sample_text": "iu thì nói, đừng có ngại"}, {"id": "iu_hong_thi_bao", "name": "🎀 Đỏ Cam San Hô (iu hong thì bảo)", "colors": ["#FF6B6B", "#FF9999", "#FFD1C9"], "text_color": "#812626", "sample_icon": "🎀", "sample_text": "iu hong thì bảo"}, {"id": "anh_thuong_em", "name": "🥹 Xanh Băng Trong Trẻo (anh có thương em)", "colors": ["#A0C4FF", "#BDE0FE", "#DFF3FF"], "text_color": "#23466F", "sample_icon": "🥹", "sample_text": "anh có thương em thiệt hong"}, {"id": "yeu_em_nhiem_vu", "name": "🫡 Xanh Bạc Hà Nhạt (nhiệm vụ cả đời)", "colors": ["#B7E4C7", "#D8F3DC", "#F0FFF1"], "text_color": "#24563A", "sample_icon": "🫡", "sample_text": "yêu em là nhiệm vụ cả đời"}, {"id": "crush_nhin", "name": "🫠 Tím Mộng Mơ (crush nhìn một cái)", "colors": ["#CDB4DB", "#E2CFEA", "#F3E5F5"], "text_color": "#593B68", "sample_icon": "🫠", "sample_text": "crush nhìn em một cái là xong"}, {"id": "ngoai_le_cua_em", "name": "🫶 Xanh Ngọc Bích (ngoại lệ của em)", "colors": ["#80CBC4", "#B2DFDB", "#E0F2F1"], "text_color": "#205953", "sample_icon": "🫶", "sample_text": "anh là ngoại lệ của em"}, {"id": "dang_ban_tuong_tu", "name": "💭 Xanh Đại Dương Sâu (Đang bận tương tư)", "colors": ["#1A2980", "#26D0CE"], "text_color": "#FFFFFF", "sample_icon": "💭", "sample_text": "Đang bận tương tư"}, {"id": "mac_bay_tinh_yeu", "name": "💘 Hồng Phấn Chữ Đen (Mắc bẫy tình yêu)", "colors": ["#EE9CA7", "#FFDDE1"], "text_color": "#111111", "sample_icon": "💘", "sample_text": "Mắc bẫy tình yêu"}, {"id": "wedding_time", "name": "💍 Hồng Đỏ Lễ Cưới (Wedding Time)", "colors": ["#FFE4E1", "#E73C7E"], "text_color": "#FFFFFF", "sample_icon": "💍", "sample_text": "Wedding Time!"}, {"id": "tuong_love_hoa_ra_lop", "name": "❤️🩹 Đỏ Rượu Chát (Tưởng love hoá ra lốp)", "colors": ["#C9184A", "#FF4D6D", "#FFB3C6"], "text_color": "#64152F", "sample_icon": "❤️🩹", "sample_text": "Tưởng love hoá ra lốp"}, {"id": "halloween_2026", "name": "🎃 Đen Cam Bí Ngô (Halloween)", "colors": ["#150804", "#C8540D"], "text_color": "#FFB182", "sample_icon": "🎃", "sample_text": "Halloween"}, {"id": "autumn_2026", "name": "🍂 Vàng Cam Mùa Thu (Xin chào Mùa Thu)", "colors": ["#FFE0A0", "#F6A53A"], "text_color": "#FFFFFF", "sample_icon": "🍂", "sample_text": "Xin chào Mùa Thu"}, {"id": "christmas_eve_2026", "name": "🕯️ Xanh Thông Giáng Sinh", "colors": ["#2FA85F", "#176B3A"], "text_color": "#FFFFFF", "sample_icon": "🕯️", "sample_text": "Giáng sinh an lành"}, {"id": "christmas_day_2026", "name": "🎄 Đỏ Nhung Giáng Sinh", "colors": ["#E53935", "#A81818"], "text_color": "#FFFFFF", "sample_icon": "🎄", "sample_text": "Giáng sinh an lành"}, {"id": "new_years_eve_2026", "name": "🥂 Vàng Champagne (Năm mới)", "colors": ["#FFC64B", "#FFEDBF"], "text_color": "#643F00", "sample_icon": "🥂", "sample_text": "Xin chào 2027!"}, {"id": "new_years_day_2027", "name": "💫 Tím Điện Tử (New Year Galaxy)", "colors": ["#3B00EC", "#823FFF"], "text_color": "#FFFFFF", "sample_icon": "💫", "sample_text": "Xin chào 2027!"}, {"id": "party_time", "name": "🪩 Xanh Cyan Pha Vàng Chanh", "colors": ["#5EFFF5", "#FCFF57"], "text_color": "#111111", "sample_icon": "🪩", "sample_text": "Party Time!"}, {"id": "good_morning", "name": "☀️ Cam Vàng Bình Minh", "colors": ["#EF7402", "#EABF0F"], "text_color": "#FFFFFF", "sample_icon": "☀️", "sample_text": "Good morning"}, {"id": "goodnight", "name": "🌙 Tím Chàm Đêm Khuya", "colors": ["#370C6F", "#575CD4"], "text_color": "#FFFFFF", "sample_icon": "🌙", "sample_text": "Goodnight"}, {"id": "quangthanh06", "name": "💻 Xanh Băng - Ngọc - Tím", "colors": ["#B8E7FF", "#A8F5D0", "#DCCBFF"], "text_color": "#183153", "sample_icon": "💻", "sample_text": "By Văn Trường"}, {"id": "coffee_time", "name": "☕ Nâu Espresso", "colors": ["#4E342E", "#8D6E63"], "text_color": "#FFFFFF", "sample_icon": "☕", "sample_text": "Coffee Time!"}, {"id": "cinema_time", "name": "🎬 Xanh Đen Điện Ảnh", "colors": ["#1A237E", "#455A64"], "text_color": "#FFFFFF", "sample_icon": "🎬", "sample_text": "Cinema Time!"}, {"id": "co_tien_lam_phien", "name": "💰 Có tiền làm phiền thiên hạ", "colors": ["#0F0C29", "#302B63", "#F7971E", "#FFD200"], "text_color": "#FFFFFF", "sample_icon": "💰", "sample_text": "Có tiền làm phiền thiên hạ"}, {"id": "roi_let_luon", "name": "💅 Cầu Vồng Pastel 4 Màu", "colors": ["#FF9A9E", "#FECFEF", "#FBC2EB", "#A6C1EE"], "text_color": "#111111", "sample_icon": "💅", "sample_text": "rồi lét luôn"}, {"id": "roi_gay_luon", "name": "🌈 Neon Đa Sắc 4 Màu", "colors": ["#FF6EC7", "#7873F5", "#4ADEDE", "#FFE66D"], "text_color": "#FFFFFF", "sample_icon": "🌈", "sample_text": "rồi gay luôn"}, {"id": "hong_drama", "name": "🍿 Hóng drama", "colors": ["#8A2387", "#E94057", "#F27121"], "text_color": "#FFFFFF", "sample_icon": "🍿", "sample_text": "Hóng drama"}, {"id": "co_bien", "name": "🚨 Có biến có biến", "colors": ["#FF512F", "#F09819", "#FFD200"], "text_color": "#FFFFFF", "sample_icon": "🚨", "sample_text": "Có biến có biến"}, {"id": "flex_den_hoi_tho_cuoi", "name": "💎 Flex đến hơi thở cuối", "colors": ["#F7971E", "#FFD200"], "text_color": "#111111", "sample_icon": "💎", "sample_text": "Flex đến hơi thở cuối"}, {"id": "overthinking_vai_chuong", "name": "🤯 Overthinking vãi chưởng", "colors": ["#2C3E50", "#4CA1AF"], "text_color": "#FFFFFF", "sample_icon": "🤯", "sample_text": "Overthinking vãi chưởng"}, {"id": "oach_xa_lach", "name": "🥬 oách xà lách", "colors": ["#11998E", "#38EF7D"], "text_color": "#FFFFFF", "sample_icon": "🥬", "sample_text": "oách xà lách"}, {"id": "xinh_dep_tuyet_voi", "name": "💅 Xinh đẹp tuyệt vời", "colors": ["#FC5C7D", "#6A82FB"], "text_color": "#FFFFFF", "sample_icon": "💅", "sample_text": "Xinh đẹp tuyệt vời"}, {"id": "tram_cam_nhe", "name": "🫠 Trầm cảm nhẹ", "colors": ["#1F1C2C", "#928DAB"], "text_color": "#FFFFFF", "sample_icon": "🫠", "sample_text": "Trầm cảm nhẹ"}, {"id": "hao_han", "name": "🗡️ Hảo hán", "colors": ["#114357", "#F29492"], "text_color": "#FFFFFF", "sample_icon": "🗡️", "sample_text": "Hảo hán"}, {"id": "cam_lanh", "name": "🤧 Cảm lạnh", "colors": ["#2193B0", "#6DD5ED"], "text_color": "#FFFFFF", "sample_icon": "🤧", "sample_text": "Cảm lạnh"}, {"id": "guc_nga", "name": "📉 Gục ngã", "colors": ["#3A1C71", "#D76D77"], "text_color": "#FFFFFF", "sample_icon": "📉", "sample_text": "Gục ngã"}, {"id": "tien_dinh", "name": "🌪️ Tiền đình", "colors": ["#C33764", "#1D2671"], "text_color": "#FFFFFF", "sample_icon": "🌪️", "sample_text": "Tiền đình"}, {"id": "luon_vui_tuoi", "name": "🤡 Luôn vui tươi", "colors": ["#00F2FE", "#4FACFE"], "text_color": "#FFFFFF", "sample_icon": "🤡", "sample_text": "Luôn vui tươi"}, {"id": "khong_cam_xuc", "name": "🗿 Không cảm xúc", "colors": ["#434343", "#000000"], "text_color": "#FFFFFF", "sample_icon": "🗿", "sample_text": "Không cảm xúc"}, {"id": "deadline_ruot", "name": "🔥 Deadline dí tụt quần", "colors": ["#ED213A", "#93291E"], "text_color": "#FFFFFF", "sample_icon": "🔥", "sample_text": "Deadline dí tụt quần"}, {"id": "ca_o_ran_doc", "name": "🐍 Cả ổ rắn độc", "colors": ["#0F2027", "#1B5E20", "#66BB6A"], "text_color": "#FFFFFF", "sample_icon": "🐍", "sample_text": "Cả ổ rắn độc"}, {"id": "chill_dem", "name": "🌙 Chill đêm muộn", "colors": ["#0F2027", "#203A43", "#2C5364"], "text_color": "#FFFFFF", "sample_icon": "🌙", "sample_text": "Chill đêm muộn"}, {"id": "ngu_di_ban_oi", "name": "😴 Ngủ đi mấy ní ơi", "colors": ["#141E30", "#243B55"], "text_color": "#E2E8F0", "sample_icon": "😴", "sample_text": "Ngủ đi mấy ní ơi"}, {"id": "nho_nguoi_yeu", "name": "💌 Nhớ ai đó quá", "colors": ["#FF758C", "#FF7EB3"], "text_color": "#FFFFFF", "sample_icon": "💌", "sample_text": "Nhớ ai đó quá"}, {"id": "doc_than_vui_tinh", "name": "😎 Độc thân vui tính", "colors": ["#667EEA", "#764BA2"], "text_color": "#FFFFFF", "sample_icon": "😎", "sample_text": "Độc thân vui tính"}, {"id": "het_pin_roi", "name": "🪫 Hết pin xã hội rồi", "colors": ["#232526", "#414345"], "text_color": "#FCA5A5", "sample_icon": "🪫", "sample_text": "Hết pin xã hội rồi"}, {"id": "overthinking", "name": "🌧️ Overthinking lúc 2h sáng", "colors": ["#1E3C72", "#2A5298"], "text_color": "#E0F2FE", "sample_icon": "🌧️", "sample_text": "Overthinking lúc 2h sáng"}, {"id": "tan_lam_roi", "name": "🛵 Tan làm rồi húuu", "colors": ["#F7971E", "#FFD200"], "text_color": "#111827", "sample_icon": "🛵", "sample_text": "Tan làm rồi húuu"}, {"id": "di_hoc_met_qua", "name": "📚 Đi học muốn xỉu", "colors": ["#373B44", "#4286F4"], "text_color": "#FFFFFF", "sample_icon": "📚", "sample_text": "Đi học muốn xỉu"}, {"id": "tra_sua_khong", "name": "🧋 Làm ly trà sữa không?", "colors": ["#D1913C", "#FFD194"], "text_color": "#1F2937", "sample_icon": "🧋", "sample_text": "Làm ly trà sữa không?"}, {"id": "ca_phe_sang", "name": "☕ Cà phê sáng tỉnh táo", "colors": ["#3E2723", "#6D4C41", "#A1887F"], "text_color": "#FFF8E1", "sample_icon": "☕", "sample_text": "Cà phê sáng tỉnh táo"}, {"id": "an_gi_bay_gio", "name": "🍜 Hôm nay ăn gì ta?", "colors": ["#FF512F", "#F09819"], "text_color": "#FFFFFF", "sample_icon": "🍜", "sample_text": "Hôm nay ăn gì ta?"}, {"id": "doi_bung_qua", "name": "🍔 Đói bụng cồn cào", "colors": ["#CB2D3E", "#EF473A"], "text_color": "#FFFFFF", "sample_icon": "🍔", "sample_text": "Đói bụng cồn cào"}, {"id": "nhau_khong", "name": "🍻 Lên kèo tối nay không?", "colors": ["#F2994A", "#F2C94C"], "text_color": "#111827", "sample_icon": "🍻", "sample_text": "Lên kèo tối nay không?"}, {"id": "luon_pho", "name": "🌃 Lượn phố hóng gió", "colors": ["#000428", "#004E92"], "text_color": "#FFFFFF", "sample_icon": "🌃", "sample_text": "Lượn phố hóng gió"}, {"id": "troi_dep_qua", "name": "🌤️ Nay trời đẹp xỉu", "colors": ["#56CCF2", "#2F80ED"], "text_color": "#FFFFFF", "sample_icon": "🌤️", "sample_text": "Nay trời đẹp xỉu"}, {"id": "check_in_xiu", "name": "📸 Check-in sương sương", "colors": ["#EC008C", "#FC6767"], "text_color": "#FFFFFF", "sample_icon": "📸", "sample_text": "Check-in sương sương"}, {"id": "mua_roi_nua_roi", "name": "☔ Lại mưa nữa rồi", "colors": ["#4B79A1", "#283E51"], "text_color": "#FFFFFF", "sample_icon": "☔", "sample_text": "Lại mưa nữa rồi"}, {"id": "cuoi_tuan_chill", "name": "🎉 Cuối tuần xõa thôi", "colors": ["#11998E", "#38EF7D"], "text_color": "#052E16", "sample_icon": "🎉", "sample_text": "Cuối tuần xõa thôi"}, {"id": "gym_thoi", "name": "💪 Độ body thôi nào", "colors": ["#1F1C2C", "#928DAB"], "text_color": "#FFFFFF", "sample_icon": "💪", "sample_text": "Độ body thôi nào"}, {"id": "game_khong", "name": "🎮 Làm ván game không?", "colors": ["#4776E6", "#8E54E9"], "text_color": "#FFFFFF", "sample_icon": "🎮", "sample_text": "Làm ván game không?"}, {"id": "chay_kpi", "name": "💻 Chạy KPI hộc bơ", "colors": ["#0F0C29", "#302B63", "#24243E"], "text_color": "#FFFFFF", "sample_icon": "💻", "sample_text": "Chạy KPI hộc bơ"}, {"id": "sinh_vien_ngheo", "name": "💸 Hết tiền rồi mấy ní", "colors": ["#434343", "#000000"], "text_color": "#FDE047", "sample_icon": "💸", "sample_text": "Hết tiền rồi mấy ní"}, {"id": "luong_ve_roi", "name": "🤑 Ting ting lương về", "colors": ["#134E5E", "#71B280"], "text_color": "#FFFFFF", "sample_icon": "🤑", "sample_text": "Ting ting lương về"}, {"id": "yeu_doi_qua", "name": "✨ Nay tự nhiên yêu đời", "colors": ["#FF9A9E", "#FAD0C4"], "text_color": "#1F2937", "sample_icon": "✨", "sample_text": "Nay tự nhiên yêu đời"}, {"id": "locket_cuti", "name": "✅ Locket xác nhận bạn cutii", "colors": ["#35B5E8", "#19A1D8"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Locket xác nhận bạn cutii"}, {"id": "locket_xinh", "name": "✅ Locket xác nhận bạn xjnh gái", "colors": ["#FFD45C", "#F5B91E"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Locket xác nhận bạn xjnh gái"}, {"id": "locket_dep", "name": "✅ Locket xác nhận bạn đẹp chai", "colors": ["#258DEB", "#1672D4"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Locket xác nhận bạn đẹp chai"}, {"id": "locket_dangiu", "name": "✅ Locket xác nhận bạn dangiu", "colors": ["#FF638B", "#F44772"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Locket xác nhận bạn dangiu"}, {"id": "gai_dep", "name": "✅ Đã xác minh bạn là gái đẹp", "colors": ["#FF91AE", "#F8759B"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Đã xác minh bạn là gái đẹp"}, {"id": "trai_dep", "name": "✅ Đã xác minh bạn là trai đẹp", "colors": ["#4A9FEF", "#267DD7"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Đã xác minh bạn là trai đẹp"}, {"id": "be_ngoan", "name": "✅ Đã xác nhận bạn là bé ngoan", "colors": ["#E9B9C5", "#D9A4B3"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Đã xác nhận bạn là bé ngoan"}, {"id": "tuyen_duong", "name": "✅ Locket tuyên dương bạn cute", "colors": ["#D94A77", "#B82D59"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FFFFFF", "sample_text": "Locket tuyên dương bạn cute"}, {"id": "cu", "name": "🐎 Cu 🐎", "colors": ["#FFD6A5", "#FFF1A8", "#FFC4D6"], "text_color": "#633B24", "sample_icon": "", "sample_text": "Cu 🐎"}, {"id": "tuat", "name": "🐕 Tuất", "colors": ["#2C1A0E", "#5D4037", "#D7A86E"], "text_color": "#FFFFFFE6", "sample_icon": "🐕", "sample_text": "Tuất"}, {"id": "snake_vibes", "name": "🐍 Snake Vibes", "colors": ["#2E7D32", "#66BB6A"], "text_color": "#FFFFFFE6", "sample_icon": "🐍", "sample_text": "Snake Vibes"}, {"id": "du_an_ma", "name": "👻 dự án ma", "colors": ["#263238", "#455A64"], "text_color": "#FFFFFFE6", "sample_icon": "👻", "sample_text": "dự án ma"}, {"id": "strangers", "name": "👁️ Người lạ", "colors": ["#1C1C1E", "#2C2C2E"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#0A84FF", "sample_text": "Người lạ"}, {"id": "genz_flex", "name": "📷 Mood: Chill 💅", "colors": ["#FF9A9E", "#FECFEF"], "text_color": "#FFFFFF", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FF007F", "sample_text": "Mood: Chill 💅"}, {"id": "cho_anh_chut_thoi", "name": "❤️ Chờ anh chút thôi", "colors": ["#F4A6B7", "#F6BFA6", "#F8D9A0"], "text_color": "#593744", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#E85D75", "sample_text": "Chờ anh chút thôi"}, {"id": "cho_hun_mieng", "name": "😘 cho hun miếng coi", "colors": ["#F3AFC7", "#F8D0D8", "#F4C9BB"], "text_color": "#754252", "sample_icon": "😘", "sample_text": "cho hun miếng coi"}, {"id": "be_be_can_do", "name": "🎀 em bé cần được dỗ", "colors": ["#FF8FAB", "#FFC2D1", "#FFE5EC"], "text_color": "#812D4A", "sample_icon": "🎀", "sample_text": "em bé cần được dỗ"}, {"id": "minh_cuoi_nhau", "name": "💍 hông ấy mình cưới nhau đi", "colors": ["#F0B8CD", "#F7D4DF", "#E7C9EF"], "text_color": "#70465B", "sample_icon": "💍", "sample_text": "hông ấy mình cưới nhau đi"}, {"id": "cutie_pie", "name": "🎀 Cutie Pie 🌸", "colors": ["#FFDEE9", "#FFB6C1", "#FF9AA2"], "text_color": "#FFFFFFE6", "sample_icon": "🎀", "sample_text": "Cutie Pie 🌸"}, {"id": "ngoan_xinh_iu", "name": "💗 ngoan xinh iu của ai đây", "colors": ["#F3C1D4", "#F8DDE5", "#E8CFF0"], "text_color": "#71465D", "sample_icon": "💗", "sample_text": "ngoan xinh iu của ai đây"}, {"id": "hom_nay_slay", "name": "✨ hôm nay cũng slay", "colors": ["#C5B5E8", "#DDD0F2", "#F0C9DD"], "text_color": "#514368", "sample_icon": "sparkles", "icon_type": "sf_symbol", "icon_color": "#514368", "sample_text": "hôm nay cũng slay"}, {"id": "tinh_hoa_hoi_tu", "name": "✨ Tinh hoa hội tụ", "colors": ["#FFD700", "#FF8C00"], "text_color": "#000000E6", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#000000E6", "sample_text": "Tinh hoa hội tụ"}, {"id": "xinh_gai_an_phim_1", "name": "💅 Xinh gái ấn phím 1", "colors": ["#F77062", "#FE5196"], "text_color": "#FFFFFF", "sample_icon": "💅", "sample_text": "Xinh gái ấn phím 1"}, {"id": "xinh_la_tai_nang", "name": "🎀 xinh là một loại tài năng", "colors": ["#F0B5CA", "#F5D2DD", "#EAD1F0"], "text_color": "#70435B", "sample_icon": "🎀", "sample_text": "xinh là một loại tài năng"}, {"id": "dep_khong_ly_do", "name": "🪞 đẹp không cần lý do", "colors": ["#E5B7CD", "#F0D0DC", "#DCCCF0"], "text_color": "#67455C", "sample_icon": "🪞", "sample_text": "đẹp không cần lý do"}, {"id": "main_character", "name": "🎬 main character của cuộc đời mình", "colors": ["#D6B8E8", "#E8CDEB", "#F3D2D9"], "text_color": "#5A4366", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#5A4366", "sample_text": "main character của cuộc đời mình"}, {"id": "vibe_khong_phai_ai", "name": "🪩 vibe này ko phải ai cũng có", "colors": ["#80D8FF", "#A0F0E0", "#D9FFF5"], "text_color": "#174C58", "sample_icon": "🪩", "sample_text": "vibe này ko phải ai cũng có"}, {"id": "tui_khong_hon_thua", "name": "😎 tui không hơn thua, tui hơn hẳn", "colors": ["#8E2430", "#C0394B", "#F08A8E"], "text_color": "#FFFFFF", "sample_icon": "😎", "sample_text": "tui không hơn thua, tui hơn hẳn"}, {"id": "che_manh", "name": "👎 Chê mạnh", "colors": ["#FF4E50", "#F9D423"], "text_color": "#FFFFFF", "sample_icon": "👎", "sample_text": "Chê mạnh"}, {"id": "chua_du_wow", "name": "🎀 Chưa đủ wow", "colors": ["#FFD1DC", "#FFB7C5", "#FFE4E1"], "text_color": "#6E4254", "sample_icon": "🎀", "sample_text": "Chưa đủ wow"}, {"id": "dang_truc_tiep", "name": "🔴 ĐANG TRỰC TIẾP", "colors": [], "text_color": "#FFFFFFE6", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#FF3B5C", "sample_text": "ĐANG TRỰC TIẾP"}, {"id": "quyet_khong_mat_chuoi", "name": "🔥 quyết k để mất chuỗi :))", "colors": ["#C6E2D2", "#D1E8C9", "#E2E9BD"], "text_color": "#46664C", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#78A77E", "sample_text": "quyết k để mất chuỗi :))"}, {"id": "10_diem", "name": "🏆 10 điểm không có nhưng", "colors": ["#F6D9A8", "#F4D1B0", "#EFD0C7"], "text_color": "#6D5436", "sample_icon": "🏆", "sample_text": "10 điểm không có nhưng"}, {"id": "cuoi_vcl_m_oi", "name": "😂 Cười vcl m oi", "colors": ["#F7971E", "#FFD200", "#FFEE58"], "text_color": "#000000E6", "sample_icon": "😂", "sample_text": "Cười vcl m oi"}, {"id": "so_ho_la_bao", "name": "🚨 sơ hở là báo", "colors": ["#F5B8A9", "#F6D0B2", "#E8BFCB"], "text_color": "#713F40", "sample_icon": "🚨", "sample_text": "sơ hở là báo"}, {"id": "bot_bao", "name": "🚨 bớt báo giùm cái", "colors": ["#7AA6C2", "#B0C9D9", "#DCE8EF"], "text_color": "#29485D", "sample_icon": "🚨", "sample_text": "bớt báo giùm cái"}, {"id": "et_o_et", "name": "🆘 ét ô ét", "colors": ["#F3C4C4", "#F1C9B9", "#EED9B9"], "text_color": "#704B48", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#C77D78", "sample_text": "ét ô ét"}, {"id": "an_noi_xa_lo", "name": "🤡 ăn nói xà lơ 🤡", "colors": ["#E8C6C6", "#EACBC1", "#EBD8C7"], "text_color": "#684B4B", "sample_icon": "🤡", "sample_text": "ăn nói xà lơ 🤡"}, {"id": "giam_suc_manh_con_tuong", "name": "🎮 Giảm sức mạnh con tướng", "colors": ["#4CAF50", "#00BCD4"], "text_color": "#FFFFFFE6", "sample_icon": "🎮", "sample_text": "Giảm sức mạnh con tướng"}, {"id": "boc_trung_sit_rit", "name": "🎁 Bóc trúng sít rịt", "colors": ["#9C27B0", "#7B1FA2"], "text_color": "#FFFFFFE6", "sample_icon": "🎁", "sample_text": "Bóc trúng sít rịt"}, {"id": "het_cuu_thiet", "name": "🫠 hết cứu thiệt chứ", "colors": ["#B8C9E8", "#D5D5F0", "#E9CDE0"], "text_color": "#454660", "sample_icon": "🫠", "sample_text": "hết cứu thiệt chứ"}, {"id": "toi_cong_chuyen", "name": "💀 tới công chuyện nữa rồi", "colors": ["#F2B5A7", "#F6D1B5", "#E9C2D5"], "text_color": "#634044", "sample_icon": "💀", "sample_text": "tới công chuyện nữa rồi"}, {"id": "xiu_ngang", "name": "💀 xĩu ngang xĩu dọc", "colors": ["#C0B7E5", "#D8D0F0", "#EACDE2"], "text_color": "#504567", "sample_icon": "💀", "sample_text": "xĩu ngang xĩu dọc"}, {"id": "nao_bao_tri", "name": "🧠 não đang bảo trì", "colors": ["#B8E0D2", "#D8EAD8", "#C9D9F0"], "text_color": "#35564F", "sample_icon": "🧠", "sample_text": "não đang bảo trì"}, {"id": "em_on_ap_luc", "name": "🥲 em ổn, ổn áp lực", "colors": ["#FFB26B", "#FFD08A", "#FFF0B5"], "text_color": "#70401F", "sample_icon": "🥲", "sample_text": "em ổn, ổn áp lực"}, {"id": "da_xem_chua_rep", "name": "📱 đã xem, chưa rep, đã đau", "colors": ["#2979FF", "#64B5F6", "#BBDEFB"], "text_color": "#15345C", "sample_icon": "📱", "sample_text": "đã xem, chưa rep, đã đau"}, {"id": "ua_alo", "name": "❓ Ủa alo", "colors": ["#FFB347", "#FFD166", "#FFF0A8"], "text_color": "#654018", "sample_icon": "questionmark", "icon_type": "sf_symbol", "icon_color": "#654018", "sample_text": "Ủa alo"}, {"id": "gac_buon_ngu", "name": "😴 gấc buồn ngủ", "colors": ["#C9D5EE", "#D8D5F0", "#E9D9EF"], "text_color": "#424B70", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#7888BD", "sample_text": "gấc buồn ngủ"}, {"id": "deadline_di", "name": "🏃 +1 máy bị deadline dí", "colors": ["#F1C6B8", "#EDCDB4", "#E7D8B8"], "text_color": "#694F40", "sample_icon": "", "icon_type": "sf_symbol", "icon_color": "#C18A6E", "sample_text": "+1 máy bị deadline dí 🏃🏾♂️💨"}, {"id": "chay_vi", "name": "💸 cháy ví", "colors": ["#F2C4B6", "#EFC8B1", "#E9D2B8"], "text_color": "#6B4B3E", "sample_icon": "💸", "sample_text": "cháy ví"}, {"id": "nhiem_vu_di_ngu", "name": "🫡 nhiệm vụ hệ thống: đi ngủ", "colors": ["#172554", "#334EAC", "#91A7FF"], "text_color": "#FFFFFF", "sample_icon": "🫡", "sample_text": "nhiệm vụ hệ thống: đi ngủ"}, {"id": "pin_nguoi_dung_con_1", "name": "🚨 cảnh báo: pin người dùng còn 1%", "colors": ["#D62828", "#F77F00", "#FCBF49"], "text_color": "#651515", "sample_icon": "🚨", "sample_text": "cảnh báo: pin người dùng còn 1%"}, {"id": "mai_tinh_nay_ngu", "name": "💀 mai tính, nay ngủ", "colors": ["#343A40", "#6C757D", "#ADB5BD"], "text_color": "#FFFFFF", "sample_icon": "💀", "sample_text": "mai tính, nay ngủ"}, {"id": "lanh_thay_me", "name": "❄️ lạnh thấy mẹ 🥶", "colors": ["#BEDCEB", "#C9E5EE", "#D9E9EF"], "text_color": "#405D70", "sample_icon": "snowflake", "icon_type": "sf_symbol", "icon_color": "#6D9DB8", "sample_text": "lạnh thấy mẹ 🥶"}, {"id": "winter_2026", "name": "❄️ Xin chào Mùa Đông", "colors": ["#38BDF8", "#0284C7"], "text_color": "#FFFFFF", "sample_icon": "❄️", "sample_text": "Xin chào Mùa Đông"}, {"id": "thanksgiving_2026", "name": "🦃 Happy Thanksgiving!", "colors": ["#9A3412", "#C2410C"], "text_color": "#FFFFFF", "sample_icon": "🦃", "sample_text": "Happy Thanksgiving!"}, {"id": "black_friday_2026", "name": "🛍️ Black Friday", "colors": ["#18181B", "#27272A"], "text_color": "#F472B6", "sample_icon": "🛍️", "sample_text": "Black Friday"}, {"id": "teachers_day", "name": "💐 Tôn vinh thầy cô", "colors": ["#92400E", "#B45309"], "text_color": "#FEF3C7", "sample_icon": "💐", "sample_text": "Tôn vinh thầy cô"}, {"id": "graduation_day", "name": "🎓 Happy Graduation Day!", "colors": ["#312E81", "#4F46E5"], "text_color": "#FFFFFF", "sample_icon": "🎓", "sample_text": "Happy Graduation Day!"}, {"id": "shopping_time", "name": "🛒 Shopping Time!", "colors": ["#7E22CE", "#A855F7"], "text_color": "#FFFFFF", "sample_icon": "🛒", "sample_text": "Shopping Time!"}, {"id": "dinner_time", "name": "🍽️ Dinner Time!", "colors": ["#BE123C", "#FB7185"], "text_color": "#FFFFFF", "sample_icon": "🍽️", "sample_text": "Dinner Time!"}, {"id": "chilling_time", "name": "🛋️ Chilling Time!", "colors": ["#6D28D9", "#EC4899"], "text_color": "#FFFFFF", "sample_icon": "🛋️", "sample_text": "Chilling Time!"}];
     const FRAMES_DATA = [{"id": "shin_starry", "name": "🖍️ Shin-chan Vàng Dịu Nhẹ (2×2)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/M5ykBwLY/Starry-night-photobooth-frame-overlay-10-Nov-2026-1-44-am.png", "bg": "#FAF8F5"}, {"id": "spotify_glass", "name": "🎵 Trình Phát Nhạc Kính Mờ Viền Trắng (1 ô)", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/Kj9K9KB7/IMG-1859.jpg", "bg": "#09090B"}, {"id": "yellow_checker", "name": "💛 Vàng Ca-rô Năng Động (2×2)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/8D1zQZZ4/IMG-1855.jpg", "bg": "#FAF8F5"}, {"id": "y2k_holo", "name": "💿 Thập Niên 2000 Giấy Xé Ánh Kim (2×2)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/35QkN6hR/IMG-1856.jpg", "bg": "#E4E4E7"}, {"id": "starry_night_gold", "name": "🌙 Đêm Trăng Sao Vàng Vàng Ánh Kim (2×2)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/WNVWHcdh/IMG-1858.jpg", "bg": "#09090B"}, {"id": "birthday_pastel_1slot", "name": "🎂 Sinh Nhật Dịu Nhẹ Bánh Dâu (1 ô)", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/pmDFvH8/IMG-1866.jpg", "bg": "#FFF1F2"}, {"id": "birthday_pastel_2x2", "name": "🥳 Sinh Nhật Dịu Nhẹ Bóng Bay (2×2)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/v4HHC7kQ/IMG-1865.jpg", "bg": "#FAF8F5"}, {"id": "xmas_kitty_1slot", "name": "🎄 Giáng Sinh An Lành Kem Đỏ Đô (1 ô)", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/Sw2CY7D4/IMG-1922.jpg", "bg": "#F8F1E9"}, {"id": "xmas_kitty_2x2", "name": "🎅 Giáng Sinh An Lành Kem Đỏ Đô (2×2)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/d0yGgZfT/IMG-1923.jpg", "bg": "#F8F1E9"}, {"id": "winter_ice_1slot", "name": "❄️ Chào Mùa Đông Băng Giá (1 ô)", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/JRkLpB8f/IMG-1929.jpg", "bg": "#E0F2FE"}, {"id": "winter_ice_2x2", "name": "⛄ Chào Mùa Đông Băng Giá (2×2)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/p6bxLdvj/IMG-1925.jpg", "bg": "#E0F2FE"}, {"id": "pb_khung4_merry_christmas", "name": "🎄 Thư Giáng Sinh (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/YF00nDj6/pb-khung4-merry-christmas.png", "bg": "#202020"}, {"id": "pb_khung4_christmas_palette", "name": "❄️ Giáng Sinh Tuyết Xanh (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/SXTc7j3j/pb-khung4-christmas-palette.png", "bg": "#426E89"}, {"id": "pb_khung4_happy_birthday", "name": "🎂 Sinh Nhật Thập Niên 2000 (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/DfqT9Gvx/pb-khung4-happy-birthday.png", "bg": "#242424"}, {"id": "pb_khung4_scrapbook_do", "name": "📕 Sổ Dán Ảnh Đỏ (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/6cnQVdCQ/pb-khung4-scrapbook-do.png", "bg": "#671C2A"}, {"id": "pb_khung4_likeble", "name": "💛 Likeble (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/xKYkHGmF/pb-khung4-likeble.png", "bg": "#B39C57"}, {"id": "pb_khung4_razzle", "name": "📸 Razzle Dazzle (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/ZpdY2H71/pb-khung4-razzle.png", "bg": "#806044"}, {"id": "pb_khung4_your_title", "name": "📰 Your Title (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/35TDrj7n/pb-khung4-your-title.png", "bg": "#60462D"}, {"id": "pb_khung4_soulmate_film", "name": "🎞️ Soulmate Cuộn Phim (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/C3cyySQR/pb-khung4-soulmate-film.png", "bg": "#8C2937"}, {"id": "pb_khung4_mimi", "name": "📸 Mimi Say Cheese (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/sJHFq9j9/pb-khung4-mimi.png", "bg": "#5D8DBA"}, {"id": "pb_khung4_fairy_film", "name": "🧚 Fairy Cuộn Phim (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/BHrQGyPf/pb-khung4-fairy-film.png", "bg": "#344F7B"}, {"id": "pb_khung4_foto_lush", "name": "📷 Foto Lush (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/vx6CdPYc/pb-khung4-foto-lush.png", "bg": "#6F6A63"}, {"id": "pb_khung4_photoism", "name": "📷 Photoism (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/bg1Dw53w/pb-khung4-photoism.png", "bg": "#242424"}, {"id": "pb_khung4_twinkle_booth", "name": "⭐ Twinkle Booth (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/fh9wYNX/pb-khung4-twinkle-booth.png", "bg": "#674323"}, {"id": "pb_khung4_equinox", "name": "🎞️ Equinox Studio (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/gZhnjZ7V/pb-khung4-equinox.png", "bg": "#174C9B"}, {"id": "pb_khung4_i_love_you", "name": "💌 I Tình Yêu You (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/Z1fb9Yh5/pb-khung4-i-love-you.png", "bg": "#795D3D"}, {"id": "pb_khung4_film", "name": "🎞️ Cuộn Phim 35mm (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/whHGH0MK/pb-khung4-film.png", "bg": "#1C1C1C"}, {"id": "pb_khung4_dream_cream", "name": "🧥 Denim & Kem (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/mCnq1mMS/pb-khung4-dream-cream.png", "bg": "#405978"}, {"id": "pb_khung4_scrapbook", "name": "📒 Sổ Dán Ảnh Kỷ Niệm (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/tTJdynGR/pb-khung4-scrapbook.png", "bg": "#C9B08A"}, {"id": "pb_khung4_so_cool", "name": "🩷 So Cool (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/FqKGm5qJ/pb-khung4-so-cool.png", "bg": "#D85C9A"}, {"id": "pb_khung4_berry_days", "name": "🍓 Berry Days (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/7dbRpNJX/pb-khung4-berry-days.png", "bg": "#FFB6C1"}, {"id": "pb_khung4_happy_snap", "name": "💜 Happy Snap (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/pBjNNLqC/pb-khung4-happy-snap.png", "bg": "#5F5098"}, {"id": "pb_khung4_sky_diary", "name": "☁️ Sky Diary (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/bjqY3RKJ/pb-khung4-sky-diary.png", "bg": "#73815B"}, {"id": "pb_khung4_4cut", "name": "🎀 Chụp Ghép 4 ô", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/hxppY9Lp/pb-khung4-4cut.png", "bg": "#FFD6E0"}, {"id": "pb_khung4_holo_4cut", "name": "💿 Chụp Ghép Thập Niên 2000 Holo (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/JFQQGLpm/pb-khung4-holo-4cut.png", "bg": "#C4B5FD"}, {"id": "pb_khung4_scrapbook_ripped_4cut", "name": "📜 Chụp Ghép Sổ Dán Ảnh (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/gLBgvDvc/pb-khung4-scrapbook-ripped-4cut.png", "bg": "#D6A36A"}, {"id": "pb_khung4_ripped_paper_4cut", "name": "📄 Chụp Ghép Ripped Paper (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/fwX2kqn/pb-khung4-ripped-paper-4cut.png", "bg": "#8D2424"}, {"id": "pb_khung4_denim_ripped_2x2", "name": "👖 Chụp Ghép Denim 4 ô", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/pvhMQFqf/pb-khung4-denim-ripped-2x2.png", "bg": "#315574"}, {"id": "pb_khung4_dem_day_sao", "name": "🌌 Đêm Đầy Sao (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/mL95gjC/pb-khung4-dem-day-sao.png", "bg": "#204C9A"}, {"id": "pb_khung4_vit_da_ngoai", "name": "🦆 Vịt Đi Dã Ngoại (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/nN6103DG/pb-khung4-vit-da-ngoai.png", "bg": "#E5B35B"}, {"id": "pb_khung4_bo_xanh", "name": "🥑 Bơ Xanh Mơ Màng (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/gLc8TZwf/pb-khung4-bo-xanh.png", "bg": "#99B65A"}, {"id": "pb_khung4_snoopy", "name": "🐶 Snoopy & Bạn Bè (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/LXxNrSWy/pb-khung4-snoopy.png", "bg": "#556D80"}, {"id": "pb_khung4_hoi_ban_hoat_hinh", "name": "🎨 Hội Bạn Hoạt Hình (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/sJRdg8vh/pb-khung4-hoi-ban-hoat-hinh.png", "bg": "#EEA5BB"}, {"id": "pb_khung4_khung_long_pastel", "name": "🦖 Khủng Long Dịu Nhẹ (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/b80KZ2r/pb-khung4-khung-long-pastel.png", "bg": "#B99ED8"}, {"id": "pb_khung4_bt21_tim", "name": "💜 BT21 Disco Tím (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/WNH28JC3/pb-khung4-bt21-tim.png", "bg": "#9F85DC"}, {"id": "pb_khung4_gau_cookie", "name": "🍪 Gấu Bánh Cookie (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/KcWGRbgf/pb-khung4-gau-cookie.png", "bg": "#B9793E"}, {"id": "pb_khung4_capybara_tra_sua", "name": "🧋 Capybara Trà Sữa (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/MKRWvmk/pb-khung4-capybara-tra-sua.png", "bg": "#BD8969"}, {"id": "pb_khung4_pudding_vang", "name": "🍮 Tiệm Pudding Vàng (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/hJCbLyLh/pb-khung4-pudding-vang.png", "bg": "#D6A447"}, {"id": "pb_khung4_meo_tiem_banh", "name": "🥐 Tiệm Bánh Mèo Mơ (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/ync3BpkT/pb-khung4-meo-tiem-banh.png", "bg": "#DC9971"}, {"id": "pb_khung4_cinnamoroll_may_xanh", "name": "☁️ Cinnamoroll Mây Xanh (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/yBh25xPx/pb-khung4-cinnamoroll-may-xanh.png", "bg": "#75B6DF"}, {"id": "pb_khung4_minions", "name": "🍌 Minions Tinh Nghịch (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/bR1fJD0y/pb-khung4-minions.png", "bg": "#E5C545"}, {"id": "pb_khung4_tiem_banh_mat_ong", "name": "🍯 Tiệm Bánh Mật Ong (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/gZDMzLDT/pb-khung4-tiem-banh-mat-ong.png", "bg": "#D79D52"}, {"id": "pb_khung4_totoro_rung_xanh", "name": "🌿 Totoro Rừng Xanh (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/tPCXrzN5/pb-khung4-totoro-rung-xanh.png", "bg": "#8EAA61"}, {"id": "pb_khung4_kuromi_no_tim", "name": "🖤 Kuromi Nơ Tím (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/cKSc7sw5/pb-khung4-kuromi-no-tim.png", "bg": "#8B64A1"}, {"id": "pb_khung4_cho_vang_cau_vong", "name": "🌈 Cún Vàng Cầu Vồng (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/Lh9qXCC9/pb-khung4-cho-vang-cau-vong.png", "bg": "#D4B74C"}, {"id": "pb_khung4_conan_trinh_tham", "name": "🔍 Conan Thám Tử Nhí (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/dsTmhh0d/pb-khung4-conan-trinh-tham.png", "bg": "#274C82"}, {"id": "pb_khung4_tho_dau_tay", "name": "🍓 Thỏ Dâu Tây (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/W4YZVHZW/pb-khung4-tho-dau-tay.png", "bg": "#DF8CA2"}, {"id": "pb_khung4_cinnamoroll_thien_than", "name": "👼 Cinnamoroll Thiên Thần (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/4R5c4s7y/pb-khung4-cinnamoroll-thien-than.png", "bg": "#E6A1C7"}, {"id": "pb_khung4_bt21_do", "name": "❤️ BT21 Rực Rỡ (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/vvY4RYsS/pb-khung4-bt21-do.png", "bg": "#DB5260"}, {"id": "pb_khung4_capybara_ca_phe", "name": "☕ Capybara Tiệm Cà Phê (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/60jQ2f3f/pb-khung4-capybara-ca-phe.png", "bg": "#AF805D"}, {"id": "pb_khung4_my_melody_hong", "name": "🎀 My Melody Hồng (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/Pv8yJvcp/pb-khung4-my-melody-hong.png", "bg": "#DC84AD"}, {"id": "pb_khung4_loopy_tra_sua", "name": "🧋 Loopy Trà Sữa (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/bjt3cQ70/pb-khung4-loopy-tra-sua.png", "bg": "#D991AB"}, {"id": "pb_khung4_koala_may_xanh", "name": "🐨 Koala Ngủ Trên Mây (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/RknLZ8Sf/pb-khung4-koala-may-xanh.png", "bg": "#8FAFD7"}, {"id": "pb_khung4_totoro", "name": "🌱 Totoro Khu Vườn Nhỏ (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/bMP3vp4d/pb-khung4-totoro.png", "bg": "#91A766"}, {"id": "pb_khung4_kuromi_tim", "name": "💜 Kuromi Tím Mộng Mơ (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/wNMKRFpn/pb-khung4-kuromi-tim.png", "bg": "#A377C2"}, {"id": "pb_khung4_gau_ngu_trang_sao", "name": "🌙 Gấu Ngủ Trăng Sao (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/1GpMwDVm/pb-khung4-gau-ngu-trang-sao.png", "bg": "#A899D6"}, {"id": "pb_khung4_bt21_party", "name": "🎉 BT21 Tiệc Tùng (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/Y4JGdtRB/pb-khung4-bt21-party.png", "bg": "#BE88C0"}, {"id": "pb_khung4_scrapbook_xanh", "name": "📘 Sổ Dán Ảnh Xanh Dịu (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/xK7ybYPr/pb-khung4-scrapbook-xanh.png", "bg": "#9DAEC9"}, {"id": "pb_khung4_vit_vuon_hoa", "name": "🌼 Vịt Trong Vườn Hoa (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/MxSWVFWS/pb-khung4-vit-vuon-hoa.png", "bg": "#A8C576"}, {"id": "pb_khung4_bts", "name": "💜 BTS Tím Yêu Thương (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/rGvvfDv4/pb-khung4-bts.png", "bg": "#A67AD1"}, {"id": "pb_khung4_conan", "name": "🕵️ Conan Phá Án (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/4nYH8Mvr/pb-khung4-conan.png", "bg": "#28578C"}, {"id": "pb_khung4_cortis", "name": "🩵 CORTIS Xanh Thanh Xuân (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/Vp0QWcj7/pb-khung4-cortis.png", "bg": "#9AB7DB"}, {"id": "pb_khung4_doraemon", "name": "🔔 Doraemon & Hội Bạn (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/kVKFrSc4/pb-khung4-doraemon.png", "bg": "#62ACDB"}, {"id": "pb_khung4_dragon_ball", "name": "🐉 Dragon Ball Bùng Nổ (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/zWfhzwzL/pb-khung4-dragon-ball.png", "bg": "#E49C36"}, {"id": "pb_khung4_one_piece", "name": "🏴‍☠️ One Piece Ra Khơi (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/ymBz6PxW/pb-khung4-one-piece.png", "bg": "#DAAA58"}, {"id": "pb_khung4_thuy_thu_mat_trang", "name": "🌙 Thủy Thủ Mặt Trăng (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/rGYcQ96C/pb-khung4-thuy-thu-mat-trang.png", "bg": "#E69ABF"}, {"id": "pb_khung4_shin_cau_vong", "name": "🌈 Shin Cậu Bé Bút Chì (4 ô)", "category": "Khung ghép 4 ảnh", "slotCat": "Khung ghép 4 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/Mks6JYLR/pb-khung4-shin-cau-vong.png", "bg": "#D8AF4A"}, {"id": "pb_khung2_Polaroid_vintage", "name": "🎞️ Polaroid Cổ Điển (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/LXNdDjTq/pb-khung2-Polaroid-vintage.png", "bg": "#8D7B66"}, {"id": "pb_khung2_merry_christmas", "name": "🎄 Giáng Sinh Len Ấm (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/233fXMdF/pb-khung2-merry-christmas.png", "bg": "#97312F"}, {"id": "pb_khung2_soulmate", "name": "🖤 Soulmate (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/svMSY8tv/pb-khung2-soulmate.png", "bg": "#353535"}, {"id": "pb_khung2_love_postcard", "name": "💌 Tình Yêu Postcard (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/mCjwcWzp/pb-khung2-love-postcard.png", "bg": "#673C52"}, {"id": "pb_khung2_camera_pic", "name": "📷 Camera Kỷ Niệm (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/pvVyhPTT/pb-khung2-camera-pic.png", "bg": "#11182C"}, {"id": "pb_khung2_anhdep", "name": "📸 Hai Tấm Xinh Xinh (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/s8v3t3s/pb-khung2-anhdep.png", "bg": "#7F0000"}, {"id": "pb_khung2_anhco", "name": "🎞️ Ký Ức Polaroid (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/HL5vrTyB/pb-khung2-anhco.png", "bg": "#303030"}, {"id": "pb_khung2_di_choi_thoi", "name": "🚶 Hẹn Nhau Đi Chơi (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/dJrDLFdR/pb-khung2-di-choi-thoi.png", "bg": "#9B292D"}, {"id": "pb_khung2_len_do", "name": "👗 Lên Đồ Đi Chơi (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/tptL8rTs/pb-khung2-len-do.png", "bg": "#300020"}, {"id": "pb_khung2_tin_nong", "name": "📰 Tin Nóng Hôm Nay (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/TxZz1LZP/pb-khung2-tin-nong.png", "bg": "#E0C080"}, {"id": "pb_khung2_thang_ngay_ben_nhau", "name": "❤️ Tháng Ngày Bên Nhau (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/nM9ck8n1/pb-khung2-thang-ngay-ben-nhau.png", "bg": "#C00000"}, {"id": "pb_khung2_may_anh", "name": "📷 Góc Máy Thanh Xuân (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/Q702sBD4/pb-khung2-may-anh.png", "bg": "#77776F"}, {"id": "pb_khung2_thelove", "name": "📰 The Tình Yêu Times (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/cjj1b41/pb-khung2-thelove.png", "bg": "#111111"}, {"id": "pb_khung2_outfit", "name": "👕 Outfit Check (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/q33Y6XBt/pb-khung2-outfit.png", "bg": "#2C2C2C"}, {"id": "pb_khung2_thu_tinh", "name": "💌 Thư Tình Ngọt Ngào (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/tGS73Cb/pb-khung2-thu-tinh.png", "bg": "#F3C7CF"}, {"id": "pb_khung2_cuoi_vespa", "name": "🛵 Cưới Vespa (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/4Rc6t4wk/pb-khung2-cuoi-vespa.png", "bg": "#159AAF"}, {"id": "pb_khung2_cinnamoroll", "name": "☁️ Cinnamoroll Đôi Mình (2 ô)", "category": "Khung ghép 2 ảnh", "slotCat": "Khung ghép 2 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/cSXjLD1p/pb-khung2-cinnamoroll.png", "bg": "#99B7D5"}, {"id": "pb_khung3_christmas1", "name": "🦌 Giáng Sinh Tuần Lộc (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/prsH9f2D/pb-khung3-christmas1.png", "bg": "#900D13"}, {"id": "pb_khung3_christmas2", "name": "🎄 Giáng Sinh Selfie (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/mrXhxB8r/pb-khung3-christmas2.png", "bg": "#AF3038"}, {"id": "pb_khung3_christmas3", "name": "🎅 Ho Ho Ho! (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/5x12NqMr/pb-khung3-christmas3.png", "bg": "#9E1714"}, {"id": "pb_khung3_we_are_friend", "name": "🩷 Chúng Mình Là Bạn (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/1GjhMxjy/pb-khung3-we-are-friend.png", "bg": "#D76A9A"}, {"id": "pb_khung3_taste_of_love", "name": "💙 Hương Vị Tình Yêu (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/ccTcxLkh/pb-khung3-taste-of-love.png", "bg": "#415C9E"}, {"id": "pb_khung3_google", "name": "🔍 Google: Tình Yêu Là Gì? (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/CpXsvnD6/pb-khung3-google.png", "bg": "#4285F4"}, {"id": "pb_khung3_photo_iphone", "name": "📱 Photo iPhone (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/rKjTNJGN/pb-khung3-photo-iphone.png", "bg": "#CAC9D2"}, {"id": "pb_khung3_polaroid2", "name": "🎞️ Polaroid Kỷ Niệm (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/KRmvDMv/pb-khung3-polaroid2.png", "bg": "#32312E"}, {"id": "pb_khung3_da_bao", "name": "🐆 Da Báo (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/60SxrSfM/pb-khung3-da-bao.png", "bg": "#694C35"}, {"id": "pb_khung3_mothaiba", "name": "✌️ Một Hai Ba (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/SX2XNR2H/pb-khung3-mothaiba.png", "bg": "#7296BE"}, {"id": "pb_khung3_ngay_mai_tuoi_sang", "name": "☀️ Ngày Mai Tươi Sáng (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/6JJ4bpRz/pb-khung3-ngay-mai-tuoi-sang.png", "bg": "#242424"}, {"id": "pb_khung3_memory", "name": "🌲 Memory Lane (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/Z6qGH95K/pb-khung3-memory.png", "bg": "#103020"}, {"id": "pb_khung3_Vinyl", "name": "🎵 Vinyl Memories (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/Y4Wg5LLK/pb-khung3-Vinyl.png", "bg": "#581C24"}, {"id": "pb_khung3_Polaroid", "name": "📸 Polaroid Nhật Ký (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/99qqLC2C/pb-khung3-Polaroid.png", "bg": "#DC2626"}, {"id": "pb_khung3_photodump", "name": "✨ Photo Dump Hôm Nay (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/ZpBk2qsn/pb-khung3-photodump.png", "bg": "#C49A6C"}, {"id": "pb_khung3_hoi_ban_than", "name": "👯 Hội Bạn Thân (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/r9FrQNN/pb-khung3-hoi-ban-than.png", "bg": "#A0B060"}, {"id": "pb_khung3_hen_nha", "name": "💕 Hẹn Nhau Nha (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/rGn7k7ZX/pb-khung3-hen-nha.png", "bg": "#E0B0B0"}, {"id": "pb_khung3_love_so_much", "name": "❤️ Tình Yêu So Much (3 ô)", "category": "Khung ghép 3 ảnh", "slotCat": "Khung ghép 3 ảnh", "themeCat": "Tình yêu & Hội bạn thân", "url": "https://i.ibb.co/VWBhSL5V/pb-khung3-love-so-much.png", "bg": "#7A0010"}, {"id": "pb_khung1_locket_camera", "name": "📸 Locket Camera", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/qM92BZJN/pb-khung1-locket-camera.png", "bg": "#202020"}, {"id": "pb_khung1_spotifyPC", "name": "🎧 Trình Phát Nhạc PC", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/JR6bpNTx/pb-khung1-spotify-PC.png", "bg": "#23282B"}, {"id": "pb_khung1_spotify_hong", "name": "🩷 Trình Phát Nhạc Hồng", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/Bd85vXd/pb-khung1-spotify-hong.png", "bg": "#C83978"}, {"id": "pb_khung1_photobooth_cute", "name": "🎀 Chụp Ghép Dễ Thương", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/rftzQtJ8/pb-khung1-photobooth-cute.png", "bg": "#FFD6E0"}, {"id": "pb_khung1_frame_classic_pb", "name": "🎞️ Chụp Ghép Cổ Điển", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/chvrZsq6/pb-khung1-frame-classic-pb.png", "bg": "#FF758C"}, {"id": "pb_khung1_hello_kitty_pastel_ngot_ngao", "name": "🐱 Hello Kitty Ngọt Ngào", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/21DKfDpd/pb-khung1-hello-kitty-pastel-ngot-ngao.png", "bg": "#FF758C"}, {"id": "pb_khung1_hello_kitty_hong_pastel", "name": "🎀 Khung Hello Kitty Hồng", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/212LnDY4/pb-khung1-hello-kitty-hong-pastel.png", "bg": "#FF758C"}, {"id": "pb_khung1_pastel_vien_ren", "name": "🎀 Nơ Dịu Nhẹ Viền Ren", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/pvH98V12/pb-khung1-pastel-vien-ren.png", "bg": "#FF758C"}, {"id": "pb_khung1_hoa_pastel_vien_xanh_xinh", "name": "🌼 Hoa Xinh Dịu Nhẹ", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/V0JVKzCz/pb-khung1-hoa-pastel-vien-xanh-xinh.png", "bg": "#51e6e4"}, {"id": "pb_khung1_spiderred", "name": "🕷️ Nhện Đỏ", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/DPDXpXDH/pb-khung1-spiderred.png", "bg": "#8F1D28"}, {"id": "pb_khung1_khong_gian_xanh_pastel", "name": "🌙 Không Gian Xanh", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/PsM4mFBY/pb-khung1-khong-gian-xanh-pastel.png", "bg": "#66BDE6"}, {"id": "pb_khung1_ngoi_sao_hong_pastel", "name": "⭐ Ngôi Sao Hồng", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/JMjCMTq/pb-khung1-ngoi-sao-hong-pastel.png", "bg": "#EF82BB"}, {"id": "pb_khung1_pastel_so_hai_cau", "name": "🦭 Sò Hải Cẩu Dịu Nhẹ", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/QFPpT42Q/pb-khung1-pastel-so-hai-cau.png", "bg": "#8DC6F0"}, {"id": "pb_khung1_shin_chan", "name": "🖍️ Shin-Chan (1 ô)", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/j9GqnqzG/pb-khung1-shin-chan.png", "bg": "#f00008"}, {"id": "pb_khung1_anh_hellokitty_v_sao", "name": "⭐ Hello Kitty & Sao", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/KpBH441P/pb-khung1-anh-hellokitty-v-sao.png", "bg": "#780c23"}, {"id": "pb_khung1_xanh_tay_sao_vang", "name": "⭐ Sao Vàng Xanh", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/twnZnRCK/pb-khung1-xanh-tay-sao-vang.png", "bg": "#6fb1d3"}, {"id": "pb_khung1_sinh_nhat_hello_kitty", "name": "🎂 Sinh Nhật Hello Kitty", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Noel, Mùa đông & Sinh nhật", "url": "https://i.ibb.co/Mx5cRQ41/pb-khung1-sinh-nhat-hello-kitty.png", "bg": "#B94C49"}, {"id": "pb_khung1_y2k_silver_holo", "name": "💿 Khung Thập Niên 2000 Silver Holo", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/wZbz4TGv/pb-khung1-y2k-silver-holo.png", "bg": "#C4B5FD"}, {"id": "pb_khung1_denim_ripped", "name": "👖 Khung Denim Cá Tính", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Âm nhạc, Pastel & Cá tính", "url": "https://i.ibb.co/Hf2QXz3H/pb-khung1-denim-ripped.png", "bg": "#294D75"}, {"id": "pb_khung1_film_nostalgia", "name": "🎞️ Khung Cuộn Phim Hoài Cổ", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Phim ảnh, Polaroid & Scrapbook", "url": "https://i.ibb.co/1f56bB2H/pb-khung1-film-nostalgia.png", "bg": "#D6A36A"}, {"id": "tokuda_peace", "name": "✌️ Ông Tokuda (Chụp chung)", "category": "Khung 1 ảnh", "slotCat": "Khung 1 ảnh", "themeCat": "Hoạt hình, Nhân vật & Idol", "url": "https://i.ibb.co/hxp6ykws/IMG-2895.jpg", "bg": "#111115"}];
 
     const RETRO_FILTERS = [
@@ -2505,6 +2645,10 @@
       activeChat: null,
       viewerMoment: null,
       isAdmin: false,
+      adminPin: "",
+      userFirstName: "",
+      userLastName: "",
+      activeZodiacId: "Sagittarius",
       warpCacheKey: "",
       warpMapX: null,
       warpMapY: null,
@@ -2689,14 +2833,20 @@
       try {
         const me = await callRpc("fetchUserV2", { user_uid: state.session.uid });
         const u = me?.result?.data || me?.result || {};
+        state.userFirstName = u.first_name || "";
+        state.userLastName = u.last_name || "";
         const fullName = [u.first_name, u.last_name].filter(Boolean).join(" ").trim() || state.session.displayName;
         state.session.displayName = fullName;
         $("profNameLabel").textContent = fullName;
         $("profEmailLabel").textContent = state.session.email || "";
+        if ($("profEditFirst")) $("profEditFirst").value = state.userFirstName;
+        if ($("profEditLast")) $("profEditLast").value = state.userLastName;
         if (u.profile_picture_url) {
-          const avt = replaceFirebaseWithCDN(u.profile_picture_url);
-          $("btnTopAvatar").innerHTML = `<img src="${avt}" alt="avt" />`;
-          $("profAvatarBig").innerHTML = `<img src="${avt}" alt="avt" />`;
+          const avt = safeImgUrl(replaceFirebaseWithCDN(u.profile_picture_url));
+          if (avt) {
+            $("btnTopAvatar").innerHTML = `<img src="${avt}" alt="avt" />`;
+            $("profAvatarBig").innerHTML = `<img src="${avt}" alt="avt" />`;
+          }
         }
       } catch {}
 
@@ -2744,12 +2894,14 @@
       ];
       strip.innerHTML = items.map((f) => {
         const sel = state.selectedRecipient === f.uid ? "selected" : "";
-        const inner = f.avatar
-          ? `<img src="${f.avatar}" alt="${f.name}" />`
-          : (f.svg || `<span>${f.name.slice(0, 1).toUpperCase()}</span>`);
-        return `<div class="friend-chip ${sel}" data-uid="${f.uid}">
+        const safeName = escapeHtmlSafe(f.name);
+        const safeAvt = safeImgUrl(f.avatar);
+        const inner = safeAvt
+          ? `<img src="${safeAvt}" alt="${safeName}" />`
+          : (f.svg || `<span>${escapeHtmlSafe(String(f.name || "?").slice(0, 1).toUpperCase())}</span>`);
+        return `<div class="friend-chip ${sel}" data-uid="${escapeHtmlSafe(f.uid)}">
           <div class="friend-ring">${inner}</div>
-          <div class="friend-name">${f.name}</div>
+          <div class="friend-name">${safeName}</div>
         </div>`;
       }).join("");
 
@@ -4041,14 +4193,30 @@
           }
         };
       }
+      if (pid === "gen_moment_count") {
+        const cntTxt = txt || `${state.calTotal || state.gridMoments.length || 1} Lockets`;
+        return {
+          overlay_type: "caption", overlay_id: "caption:custom_gradient", alt_text: cntTxt,
+          data: {
+            text: cntTxt,
+            text_color: "#111111",
+            type: "custom_gradient",
+            max_lines: { "@type": "type.googleapis.com/google.protobuf.Int64Value", value: "1" },
+            background: { colors: ["#FFD25F", "#F59E0B"] },
+            icon: { type: "emoji", data: "💛" },
+            payload: {}
+          }
+        };
+      }
       if (pid === "gen_star_sign") {
-        const t = txt || "Mùa Nhân Mã";
+        const sign = ZODIAC_SIGNS.find((z) => z.id === state.activeZodiacId) || ZODIAC_SIGNS[8];
+        const t = txt || sign.label;
         return {
           overlay_type: "caption", overlay_id: "caption:star_sign", alt_text: t,
           data: {
             text: t, text_color: "#FFFFFF", type: "star_sign", max_lines: maxLines,
-            background: { image: { type: "image", data: "star_sign_background", source: "local" }, colors: ["#800080", "#B030B0"] },
-            icon: { type: "image", data: "https://storage.googleapis.com/locket-public/overlays/star_signs/Sagittarius.png", source: "url" }, payload: {}
+            background: { image: { type: "image", data: "star_sign_background", source: "local" }, colors: sign.colors || ["#800080", "#B030B0"] },
+            icon: { type: "image", data: `https://storage.googleapis.com/locket-public/overlays/star_signs/${sign.id}.png`, source: "url" }, payload: {}
           }
         };
       }
@@ -4413,9 +4581,12 @@
           };
           img.src = u;
         });
+        const token = await ensureValidToken();
+        const aiHeaders = { "Content-Type": "application/json", "Authorization": `Bearer ${token}` };
+        if (state.adminPin) aiHeaders["X-Admin-Pin"] = state.adminPin;
         const res = await fetch(`${WORKER_URL}/ai/kontext`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: aiHeaders,
           body: JSON.stringify({ imageBase64: dataUrl, effectPrompt: promptText })
         });
         const json = await res.json();
@@ -4525,7 +4696,52 @@
       const myUid = state.session?.uid || "";
       if (state.historyFilter === "mine") return state.gridMoments.filter((m) => m.user === myUid);
       if (state.historyFilter === "friends") return state.gridMoments.filter((m) => m.user && m.user !== myUid);
+      if (String(state.historyFilter || "").startsWith("uid:")) {
+        const targetUid = state.historyFilter.slice(4);
+        return state.gridMoments.filter((m) => m.user === targetUid);
+      }
       return state.gridMoments;
+    }
+
+    function renderHistoryFilterSheet(query = "") {
+      const listEl = $("historyFilterList");
+      if (!listEl) return;
+      const q = query.trim().toLowerCase();
+      const baseOpts = [
+        { key: "all", label: "Mọi người", icon: "👥" },
+        { key: "mine", label: "Chỉ của tôi", icon: "👤" },
+        { key: "friends", label: "Tất cả bạn bè", icon: "💛" }
+      ];
+      const friendOpts = state.friends
+        .filter((f) => !q || f.name.toLowerCase().includes(q))
+        .map((f) => ({ key: `uid:${f.uid}`, label: f.name, avatar: f.avatar }));
+
+      const rows = (q ? [] : baseOpts).concat(friendOpts);
+      listEl.innerHTML = rows.map((item) => {
+        const act = state.historyFilter === item.key ? "active" : "";
+        const safeLbl = escapeHtmlSafe(item.label);
+        const avtUrl = safeImgUrl(item.avatar);
+        const leftAvt = avtUrl
+          ? `<div class="feed-avt"><img src="${avtUrl}" alt="${safeLbl}" /></div>`
+          : `<div class="feed-avt">${item.icon || escapeHtmlSafe(item.label.slice(0, 1).toUpperCase())}</div>`;
+        return `<div class="friend-filter-row ${act}" data-fkey="${escapeHtmlSafe(item.key)}" data-flabel="${safeLbl}">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            ${leftAvt}
+            <span style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeLbl}</span>
+          </div>
+          ${act ? `<span style="color:var(--gold);font-weight:800;">✓</span>` : ""}
+        </div>`;
+      }).join("");
+
+      listEl.querySelectorAll(".friend-filter-row").forEach((row) => {
+        row.addEventListener("click", () => {
+          state.historyFilter = row.dataset.fkey || "all";
+          const lbl = row.dataset.flabel || "Mọi người";
+          if ($("historyFilterLabel")) $("historyFilterLabel").textContent = state.historyFilter === "all" ? "👥 Mọi người" : `👤 ${lbl}`;
+          $("historyFilterSheet").classList.remove("open");
+          renderGrid();
+        });
+      });
     }
 
     let feedVideoObserver = null;
@@ -4568,8 +4784,10 @@
           const uid = m.user || "";
           const isMine = uid === myUid;
           const f = state.friendMap[uid];
-          const name = isMine ? "Bạn" : (f?.name || (uid ? uid.slice(0, 8) : "Bạn bè"));
-          const avt = f?.avatar ? `<img src="${f.avatar}" alt="${name}" />` : `<span>${name.slice(0, 1).toUpperCase()}</span>`;
+          const rawName = isMine ? "Bạn" : (f?.name || (uid ? uid.slice(0, 8) : "Bạn bè"));
+          const name = escapeHtmlSafe(rawName);
+          const safeAvt = safeImgUrl(f?.avatar);
+          const avt = safeAvt ? `<img src="${safeAvt}" alt="${name}" />` : `<span>${escapeHtmlSafe(rawName.slice(0, 1).toUpperCase())}</span>`;
           const sec = m?.date?._seconds || 0;
           const timeLbl = sec ? formatRelTime(sec) : "";
           const thumb = replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || "");
@@ -4735,6 +4953,13 @@
 
     function escapeHtmlSafe(s) {
       return String(s || "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+
+    function safeImgUrl(u) {
+      const s = String(u || "").trim();
+      if (!s) return "";
+      if (/^(https?:\/\/|blob:|data:image\/)/i.test(s)) return escapeHtmlSafe(s);
+      return "";
     }
 
     function renderCaptionWithLinks(capText) {
@@ -5061,26 +5286,111 @@
       return `${Math.floor(diff / 86400)}ng`;
     }
 
+    function formatChatClock(sec) {
+      if (!sec) return "";
+      const d = new Date(sec * 1000);
+      return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+    }
+
     function renderChatBubbles(items, friendNameFallback = "Bạn bè") {
       if (!items.length) {
-        return `<div style="text-align:center;color:var(--muted);padding:16px;">Chưa có tin nhắn nào.</div>`;
+        return `<div style="text-align:center;color:var(--muted);padding:24px;">Chưa có tin nhắn nào.</div>`;
       }
       return items.map((m) => {
         const isMe = m.sender === state.session.uid;
         const align = isMe ? "flex-end" : "flex-start";
-        const bg = isMe ? "rgba(245, 184, 0, 0.22)" : "rgba(255, 255, 255, 0.08)";
+        const bg = isMe ? "rgba(245, 184, 0, 0.22)" : "rgba(255, 255, 255, 0.09)";
         const border = isMe ? "rgba(245, 184, 0, 0.42)" : "rgba(255, 255, 255, 0.12)";
         const senderLabel = escapeHtmlSafe(isMe ? "Bạn" : (m.senderName || state.friendMap[m.sender]?.name || friendNameFallback));
-        const tLabel = m.createdAt ? formatRelTime(m.createdAt) : "";
+        const tLabel = m.createdAt ? `${formatClockOrRel(m.createdAt)}` : "";
         const safeBody = m.body ? escapeHtmlSafe(m.body) : "";
+        const safeThumb = safeImgUrl(m.thumbnailUrl);
+        const mediaHtml = safeThumb
+          ? `<img src="${safeThumb}" alt="locket" style="width:170px;max-width:100%;aspect-ratio:1/1;border-radius:14px;display:block;margin-bottom:${safeBody ? "6px" : "0"};object-fit:cover;" onerror="this.outerHTML='<div class=\'chat-moment-deleted\'>Locket này đã bị xoá</div>'" />`
+          : (m.momentUid ? `<div class="chat-moment-deleted">Locket này đã bị xoá</div>` : "");
         return `<div style="display:flex;flex-direction:column;align-items:${align};max-width:100%;">
           <div style="font-size:10px;color:var(--muted);margin:0 4px 3px;">${senderLabel}${tLabel ? ` • ${tLabel}` : ""}</div>
-          <div style="max-width:82%;padding:8px 12px;border-radius:16px;background:${bg};border:1px solid ${border};word-break:break-word;">
-            ${m.thumbnailUrl ? `<img src="${escapeHtmlSafe(m.thumbnailUrl)}" alt="img" style="width:140px;max-width:100%;border-radius:10px;display:block;margin-bottom:${safeBody ? "6px" : "0"};object-fit:cover;" />` : ""}
-            ${safeBody ? `<div style="font-size:13px;line-height:1.4;color:#fff;">${safeBody}</div>` : (!m.thumbnailUrl ? `<div style="font-size:12px;color:var(--muted);font-style:italic;">(Khoảnh khắc)</div>` : "")}
+          <div style="max-width:82%;padding:9px 13px;border-radius:18px;background:${bg};border:1px solid ${border};word-break:break-word;">
+            ${mediaHtml}
+            ${safeBody ? `<div style="font-size:13.5px;line-height:1.42;color:#fff;">${safeBody}</div>` : (!mediaHtml ? `<div style="font-size:12px;color:var(--muted);font-style:italic;">(Khoảnh khắc)</div>` : "")}
           </div>
         </div>`;
       }).join("");
+    }
+
+    function formatClockOrRel(sec) {
+      if (!sec) return "";
+      const diff = Math.max(0, Math.floor(Date.now() / 1000) - sec);
+      if (diff < 86400) return formatChatClock(sec);
+      const d = new Date(sec * 1000);
+      return `${formatChatClock(sec)} ${d.getDate()}/${d.getMonth() + 1}`;
+    }
+
+    async function fetchConversationMessages(c) {
+      const token = await ensureValidToken();
+      const myUid = state.session.uid;
+      const cid = encodeURIComponent(c.uid);
+      const candidateUrls = [
+        `${WORKER_URL}/firestore/users/${myUid}/conversations/${cid}/messages?pageSize=40&orderBy=${encodeURIComponent("created_at desc")}`,
+        `${WORKER_URL}/firestore/users/${myUid}/conversations/${cid}/messages?pageSize=40`,
+        `${WORKER_URL}/firestore-locket/conversations/${cid}/messages?pageSize=40`,
+        `${WORKER_URL}/firestore/conversations/${cid}/messages?pageSize=40`
+      ];
+      for (const u of candidateUrls) {
+        try {
+          const r = await fetch(u, { headers: { "Authorization": `Bearer ${token}` } });
+          if (!r.ok) continue;
+          const j = await r.json().catch(() => ({}));
+          const docs = j.documents || [];
+          if (docs.length) {
+            const parsed = docs.map((doc) => {
+              const p = parseFirestoreMomentDoc(doc);
+              const tsRaw = p.created_at || p.sent_at || p.date || p.timestamp;
+              const ts = tsRaw?._seconds || (typeof tsRaw === "number" ? (tsRaw > 1e12 ? Math.floor(tsRaw / 1000) : tsRaw) : (tsRaw ? Math.floor(new Date(tsRaw).getTime() / 1000) : 0));
+              return {
+                sender: p.sender || p.sender_uid || p.from_uid || "",
+                body: p.body || p.text || p.msg || "",
+                momentUid: p.moment_uid || p.moment?.uid || "",
+                thumbnailUrl: replaceFirebaseWithCDN(p.thumbnail_url || p.moment_thumbnail_url || p.image_url || p.moment?.thumbnail_url || ""),
+                createdAt: ts
+              };
+            });
+            parsed.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+            return parsed;
+          }
+        } catch {}
+      }
+      if (c.latestMessage) {
+        return [{
+          sender: c.latestMessage.sender,
+          body: c.latestMessage.body,
+          thumbnailUrl: c.latestMessage.thumbnailUrl,
+          createdAt: c.latestMessage.createdAt || c.lastUpdated
+        }];
+      }
+      return [];
+    }
+
+    async function openFullChatConversation(c) {
+      if (!c) return;
+      state.activeChat = c;
+      const f = state.friendMap[c.withUser];
+      const rawName = f?.name || (c.withUser ? c.withUser.slice(0, 8) : "Bạn bè");
+      const safeAvt = safeImgUrl(f?.avatar);
+      $("chatReplyInputRow").style.display = "flex";
+      $("chatReplyTitle").textContent = rawName;
+      if ($("chatReplySub")) $("chatReplySub").textContent = "Tin nhắn Locket";
+      if ($("chatReplyAvatar")) {
+        $("chatReplyAvatar").innerHTML = safeAvt ? `<img src="${safeAvt}" alt="${escapeHtmlSafe(rawName)}" />` : `<span>${escapeHtmlSafe(rawName.slice(0, 1).toUpperCase())}</span>`;
+      }
+      $("chatReplyInput").value = "";
+      $("chatReplyBody").innerHTML = `<div style="text-align:center;color:var(--muted);padding:24px;">Đang tải lịch sử tin nhắn...</div>`;
+      $("chatReplySheet").classList.add("open");
+
+      const items = await fetchConversationMessages(c);
+      state.activeChatMessages = items;
+      $("chatReplyBody").innerHTML = renderChatBubbles(items, rawName);
+      $("chatReplyBody").scrollTop = $("chatReplyBody").scrollHeight;
     }
 
     async function loadChatGroups() {
@@ -5116,7 +5426,7 @@
           return `<div class="chat-row group-row" data-gidx="${idx}">
             <div class="chat-avt">👥</div>
             <div style="flex:1;min-width:0;">
-              <div style="font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gname}</div>
+              <div style="font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtmlSafe(gname)}</div>
               <div style="font-size:12px;color:var(--muted);margin-top:2px;">${count ? `${count} thành viên` : "Bấm để xem tin nhắn nhóm"}</div>
             </div>
           </div>`;
@@ -5197,8 +5507,10 @@
       }
       box.innerHTML = state.chatList.map((c, idx) => {
         const f = state.friendMap[c.withUser];
-        const name = f?.name || (c.withUser ? c.withUser.slice(0, 8) : "Bạn bè");
-        const avt = f?.avatar ? `<img src="${f.avatar}" alt="${name}" />` : `<span>${name.slice(0, 1).toUpperCase()}</span>`;
+        const rawName = f?.name || (c.withUser ? c.withUser.slice(0, 8) : "Bạn bè");
+        const name = escapeHtmlSafe(rawName);
+        const safeAvt = safeImgUrl(f?.avatar);
+        const avt = safeAvt ? `<img src="${safeAvt}" alt="${name}" />` : `<span>${escapeHtmlSafe(rawName.slice(0, 1).toUpperCase())}</span>`;
         const lm = c.latestMessage;
         const prefix = lm?.sender === state.session.uid ? "Bạn: " : "";
         const seenTag = (lm?.sender === state.session.uid && c.otherLastReadAt >= (lm?.createdAt || 0) && lm?.createdAt) ? " • ✓ Đã xem" : "";
@@ -5217,44 +5529,9 @@
       }).join("");
 
       box.querySelectorAll(".chat-row").forEach((row) => {
-        row.addEventListener("click", async () => {
+        row.addEventListener("click", () => {
           const c = state.chatList[parseInt(row.dataset.cidx, 10)];
-          if (!c) return;
-          state.activeChat = c;
-          const name = state.friendMap[c.withUser]?.name || c.withUser.slice(0, 8);
-          $("chatReplyInputRow").style.display = "flex";
-          $("chatReplyTitle").textContent = name;
-          $("chatReplyInput").value = "";
-          $("chatReplyBody").innerHTML = `<div style="text-align:center;color:var(--muted);padding:16px;">Đang tải lịch sử tin nhắn...</div>`;
-          $("chatReplySheet").classList.add("open");
-
-          try {
-            const token = await ensureValidToken();
-            const mUrl = `${WORKER_URL}/firestore/users/${state.session.uid}/conversations/${c.uid}/messages?pageSize=25&orderBy=${encodeURIComponent("created_at desc")}`;
-            const mRes = await fetch(mUrl, { headers: { "Authorization": `Bearer ${token}` } });
-            const mJson = await mRes.json();
-            const docs = mRes.ok ? (mJson.documents || []) : [];
-            if (docs.length) {
-              const items = docs.map((doc) => {
-                const p = parseFirestoreMomentDoc(doc);
-                const ts = p.created_at?._seconds || (p.created_at ? Math.floor(new Date(p.created_at).getTime() / 1000) : 0);
-                return {
-                  sender: p.sender || "",
-                  body: p.body || p.text || "",
-                  thumbnailUrl: replaceFirebaseWithCDN(p.thumbnail_url || p.image_url || ""),
-                  createdAt: ts
-                };
-              }).reverse();
-              $("chatReplyBody").innerHTML = renderChatBubbles(items, name);
-              $("chatReplyBody").scrollTop = $("chatReplyBody").scrollHeight;
-              return;
-            }
-          } catch {}
-
-          const lm = c.latestMessage;
-          $("chatReplyBody").innerHTML = lm
-            ? renderChatBubbles([{ sender: lm.sender, body: lm.body, thumbnailUrl: lm.thumbnailUrl, createdAt: lm.createdAt || c.lastUpdated }], name)
-            : `<div style="text-align:center;color:var(--muted);padding:16px;">Chưa có tin nhắn nào.</div>`;
+          openFullChatConversation(c);
         });
       });
     }
@@ -5929,8 +6206,24 @@
       }
     }
 
+    const ZODIAC_SIGNS = [
+      { id: "Aries", icon: "♈", label: "Mùa Bạch Dương", colors: ["#DC2626", "#F97316"] },
+      { id: "Taurus", icon: "♉", label: "Mùa Kim Ngưu", colors: ["#15803D", "#65A30D"] },
+      { id: "Gemini", icon: "♊", label: "Mùa Song Tử", colors: ["#CA8A04", "#F59E0B"] },
+      { id: "Cancer", icon: "♋", label: "Mùa Cự Giải", colors: ["#0369A1", "#38BDF8"] },
+      { id: "Leo", icon: "♌", label: "Mùa Sư Tử", colors: ["#EA580C", "#FACC15"] },
+      { id: "Virgo", icon: "♍", label: "Mùa Xử Nữ", colors: ["#4D7C0F", "#84CC16"] },
+      { id: "Libra", icon: "♎", label: "Mùa Thiên Bình", colors: ["#DB2777", "#F472B6"] },
+      { id: "Scorpio", icon: "♏", label: "Mùa Bọ Cạp", colors: ["#581C87", "#9333EA"] },
+      { id: "Sagittarius", icon: "♐", label: "Mùa Nhân Mã", colors: ["#7E22CE", "#C026D3"] },
+      { id: "Capricorn", icon: "♑", label: "Mùa Ma Kết", colors: ["#334155", "#64748B"] },
+      { id: "Aquarius", icon: "♒", label: "Mùa Bảo Bình", colors: ["#0284C7", "#06B6D4"] },
+      { id: "Pisces", icon: "♓", label: "Mùa Song Ngư", colors: ["#0D9488", "#2DD4BF"] }
+    ];
+
     const CAP_SPECIAL_MODES = [
       { id: "standard", icon: "💬", name: "Mặc định" },
+      { id: "gen_moment_count", icon: "💛", name: "Số khoảnh khắc" },
       { id: "gen_review", icon: "⭐", name: "Đánh giá" },
       { id: "gen_weather", icon: "☀️", name: "Thời tiết" },
       { id: "gen_location", icon: "📍", name: "Vị trí" },
@@ -5941,7 +6234,7 @@
       { id: "gen_palette", icon: "🎨", name: "Hút màu ảnh" },
       { id: "gen_link", icon: "🔗", name: "Gắn liên kết" },
       { id: "poll", icon: "📊", name: "Bình chọn" },
-      { id: "gen_star_sign", icon: "♐", name: "Hoàng đạo" },
+      { id: "gen_star_sign", icon: "♐", name: "12 Hoàng đạo" },
       { id: "gen_music", icon: "🎵", name: "Đang phát" }
     ];
 
@@ -6104,9 +6397,10 @@
         const b64 = await blobToSmallJpegBase64(state.capturedBlob, 512);
         let resultText = "";
         if (b64) {
+          const token = await ensureValidToken();
           const res = await fetch(`${WORKER_URL}/ai/caption`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
             body: JSON.stringify({ imageBase64: b64, mode: isQuote ? "quote" : "breaking_news" })
           });
           const data = await res.json().catch(() => ({}));
@@ -6202,9 +6496,10 @@
           state.caption.textColor = "#FFFFFF";
           state.caption.text = place;
           updateCaptionPillUI();
+          const safePlace = escapeHtmlSafe(place);
           panel.innerHTML = `
-            <div style="font-size:12px;font-weight:800;color:var(--gold);">📍 Vị trí thật: ${place}</div>
-            <input id="dynCapText" class="field-input" style="padding:8px 11px;font-size:13px;" value="${place}" placeholder="Sửa tên địa điểm..." />
+            <div style="font-size:12px;font-weight:800;color:var(--gold);">📍 Vị trí thật: ${safePlace}</div>
+            <input id="dynCapText" class="field-input" style="padding:8px 11px;font-size:13px;" value="${safePlace}" placeholder="Sửa tên địa điểm..." />
             ${renderWeatherBgPickerHtml()}
           `;
           $("dynCapText")?.addEventListener("input", (e) => { state.caption.text = e.target.value; updateCaptionPillUI(); });
@@ -6245,6 +6540,54 @@
             <input id="dynCapText" class="field-input" style="padding:8px 11px;font-size:13px;" value="${cnt}" placeholder="Số chuỗi..." />
           `;
           $("dynCapText")?.addEventListener("input", (e) => { state.caption.text = e.target.value; updateCaptionPillUI(); });
+        });
+        return;
+      }
+
+      if (modeId === "gen_moment_count") {
+        const cnt = state.calTotal || state.gridMoments.length || 1;
+        state.caption.icon = "💛";
+        state.caption.colors = ["#FFD25F", "#F59E0B"];
+        state.caption.textColor = "#111111";
+        state.caption.text = `${cnt} Lockets`;
+        updateCaptionPillUI();
+        panel.innerHTML = `
+          <div style="font-size:12px;font-weight:800;color:var(--gold);">💛 Thẻ Số khoảnh khắc (nền vàng Gold)</div>
+          <input id="dynCapText" class="field-input" style="padding:8px 11px;font-size:13px;" value="${escapeHtmlSafe(state.caption.text)}" placeholder="VD: 120 Lockets" />
+        `;
+        panel.classList.add("open");
+        $("dynCapText")?.addEventListener("input", (e) => { state.caption.text = e.target.value; updateCaptionPillUI(); });
+        return;
+      }
+
+      if (modeId === "gen_star_sign") {
+        const curSign = ZODIAC_SIGNS.find((z) => z.id === state.activeZodiacId) || ZODIAC_SIGNS[8];
+        state.caption.icon = curSign.icon;
+        state.caption.colors = curSign.colors;
+        state.caption.textColor = "#FFFFFF";
+        state.caption.text = curSign.label;
+        updateCaptionPillUI();
+        panel.innerHTML = `
+          <div style="font-size:12px;font-weight:800;color:var(--gold);">✨ Chọn 1 trong 12 Cung hoàng đạo</div>
+          <div class="zodiac-grid">
+            ${ZODIAC_SIGNS.map((z) => `
+              <button class="star-pick-btn ${z.id === state.activeZodiacId ? "active" : ""}" data-zid="${z.id}" style="padding:7px 6px;font-size:11px;">${z.icon} ${z.label.replace("Mùa ", "")}</button>
+            `).join("")}
+          </div>
+        `;
+        panel.classList.add("open");
+        panel.querySelectorAll("[data-zid]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const z = ZODIAC_SIGNS.find((x) => x.id === b.dataset.zid);
+            if (!z) return;
+            state.activeZodiacId = z.id;
+            state.caption.icon = z.icon;
+            state.caption.colors = z.colors;
+            state.caption.textColor = "#FFFFFF";
+            state.caption.text = z.label;
+            updateCaptionPillUI();
+            panel.querySelectorAll("[data-zid]").forEach((x) => x.classList.toggle("active", x.dataset.zid === z.id));
+          });
         });
         return;
       }
@@ -7016,21 +7359,125 @@
       } catch {}
     }
 
-    function renderFriendsSheetList() {
+    function renderFriendsSheetList(query = "") {
       const box = $("frPanelList");
-      if (!state.friends.length) {
-        box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:20px;">Danh sách bạn bè trống hoặc đang tải...</div>`;
+      const q = String(query || "").trim().toLowerCase();
+      const filtered = state.friends.filter((f) => !q || f.name.toLowerCase().includes(q));
+      if (!filtered.length) {
+        box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:20px;">${state.friends.length ? "Không tìm thấy bạn bè phù hợp." : "Danh sách bạn bè trống hoặc đang tải..."}</div>`;
         return;
       }
-      box.innerHTML = state.friends.map((f) => `
-        <div class="friend-req-row">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <div class="feed-avt">${f.avatar ? `<img src="${f.avatar}" alt="${f.name}" />` : `<span>${f.name.slice(0, 1).toUpperCase()}</span>`}</div>
-            <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.name}</div>
+      box.innerHTML = filtered.map((f) => {
+        const safeName = escapeHtmlSafe(f.name);
+        const safeAvt = safeImgUrl(f.avatar);
+        const safeUid = escapeHtmlSafe(f.uid);
+        return `
+        <div class="friend-req-row" data-fuid="${safeUid}">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+            <div class="feed-avt">${safeAvt ? `<img src="${safeAvt}" alt="${safeName}" />` : `<span>${escapeHtmlSafe(f.name.slice(0, 1).toUpperCase())}</span>`}</div>
+            <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeName}</div>
           </div>
-          <span style="font-size:11px;color:var(--ok);font-weight:700;">Bạn bè</span>
-        </div>
-      `).join("");
+          <button class="btn-secondary fr-unfriend-btn" data-uid="${safeUid}" data-name="${safeName}" style="padding:6px 10px;font-size:11.5px;color:var(--danger);border-color:rgba(255,69,58,0.3);">Hủy bạn</button>
+        </div>`;
+      }).join("");
+
+      box.querySelectorAll(".fr-unfriend-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (btn.dataset.confirm !== "1") {
+            btn.dataset.confirm = "1";
+            btn.textContent = "Xác nhận?";
+            setTimeout(() => { if (btn.isConnected && btn.dataset.confirm === "1") { btn.dataset.confirm = ""; btn.textContent = "Hủy bạn"; } }, 3500);
+            return;
+          }
+          const uid = btn.dataset.uid;
+          btn.disabled = true;
+          btn.textContent = "...";
+          try {
+            await callRpc("removeFriend", { user_uid: uid })
+              .catch(() => callRpc("deleteFriend", { user_uid: uid }))
+              .catch(async () => {
+                const tk = await ensureValidToken();
+                const r = await fetch(`${WORKER_URL}/firestore/users/${state.session.uid}/friends/${encodeURIComponent(uid)}`, {
+                  method: "DELETE", headers: { "Authorization": `Bearer ${tk}` }
+                });
+                if (!r.ok) throw new Error("Không xóa được bạn bè");
+              });
+            state.friends = state.friends.filter((x) => x.uid !== uid);
+            delete state.friendMap[uid];
+            $("friendCountLabel").textContent = String(state.friends.length);
+            $("profFriendCount").textContent = String(state.friends.length);
+            renderFriendsStrip();
+            renderFriendsSheetList($("frListSearch")?.value || "");
+            showToast(`Đã hủy kết bạn với ${btn.dataset.name}`);
+          } catch (err) {
+            showToast(`Lỗi hủy bạn: ${formatErr(err)}`);
+            btn.disabled = false;
+            btn.dataset.confirm = "";
+            btn.textContent = "Hủy bạn";
+          }
+        });
+      });
+    }
+
+    async function loadOutgoingRequestsSheet() {
+      const box = $("frPanelSent");
+      if (!box) return;
+      box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:20px;">Đang tải yêu cầu đã gửi...</div>`;
+      try {
+        const token = await ensureValidToken();
+        const res = await fetch(`${WORKER_URL}/firestore/users/${state.session.uid}/outgoing_friend_requests?pageSize=100`, {
+          headers: { "Authorization": `Bearer ${token}` }
+        });
+        const j = await res.json();
+        const reqUids = (j.documents || []).map((d) => (d.name || "").split("/").pop()).filter(Boolean);
+        if (!reqUids.length) {
+          box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:24px;">Chưa có yêu cầu kết bạn nào đang chờ.</div>`;
+          return;
+        }
+        const profiles = await Promise.all(reqUids.slice(0, 30).map(async (ruid) => {
+          try {
+            const r = await callRpc("fetchUserV2", { user_uid: ruid });
+            const d = r?.result?.data || r?.result || {};
+            const name = [d.first_name, d.last_name].filter(Boolean).join(" ").trim() || d.username || ruid.slice(0, 8);
+            return { uid: ruid, name, avatar: replaceFirebaseWithCDN(d.profile_picture_url || "") };
+          } catch {
+            return { uid: ruid, name: ruid.slice(0, 8), avatar: "" };
+          }
+        }));
+        box.innerHTML = profiles.map((p) => {
+          const safeName = escapeHtmlSafe(p.name);
+          const safeAvt = safeImgUrl(p.avatar);
+          const safeUid = escapeHtmlSafe(p.uid);
+          return `<div class="friend-req-row" data-suid="${safeUid}">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+              <div class="feed-avt">${safeAvt ? `<img src="${safeAvt}" alt="${safeName}" />` : `<span>${escapeHtmlSafe(p.name.slice(0,1).toUpperCase())}</span>`}</div>
+              <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeName}</div>
+            </div>
+            <button class="btn-secondary req-cancel-sent-btn" data-uid="${safeUid}" style="padding:6px 10px;font-size:12px;">Thu hồi</button>
+          </div>`;
+        }).join("");
+        box.querySelectorAll(".req-cancel-sent-btn").forEach((b) => {
+          b.addEventListener("click", async () => {
+            b.disabled = true;
+            const ruid = b.dataset.uid;
+            try {
+              await callRpc("cancelFriendRequest", { user_uid: ruid }).catch(async () => {
+                const tk = await ensureValidToken();
+                await fetch(`${WORKER_URL}/firestore/users/${state.session.uid}/outgoing_friend_requests/${encodeURIComponent(ruid)}`, {
+                  method: "DELETE", headers: { "Authorization": `Bearer ${tk}` }
+                });
+              });
+              b.closest(".friend-req-row")?.remove();
+              showToast("Đã thu hồi lời mời kết bạn");
+            } catch (err) {
+              showToast(`Lỗi: ${formatErr(err)}`);
+              b.disabled = false;
+            }
+          });
+        });
+      } catch (err) {
+        box.innerHTML = `<div style="text-align:center;color:var(--danger);padding:20px;">${escapeHtmlSafe(formatErr(err))}</div>`;
+      }
     }
 
     async function loadIncomingRequestsSheet() {
@@ -7059,18 +7506,22 @@
         }));
         box.innerHTML = `
           <button id="btnClearAllReqs" class="btn-secondary" style="color:var(--danger);border-color:rgba(255,69,58,0.35);">🗑️ Xóa sạch ${reqUids.length} lời mời đang chờ</button>
-          ${profiles.map((p) => `
-            <div class="friend-req-row" data-ruid="${p.uid}">
+          ${profiles.map((p) => {
+            const safeName = escapeHtmlSafe(p.name);
+            const safeAvt = safeImgUrl(p.avatar);
+            const safeUid = escapeHtmlSafe(p.uid);
+            return `
+            <div class="friend-req-row" data-ruid="${safeUid}">
               <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
-                <div class="feed-avt">${p.avatar ? `<img src="${p.avatar}" alt="${p.name}" />` : `<span>${p.name.slice(0,1).toUpperCase()}</span>`}</div>
-                <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.name}</div>
+                <div class="feed-avt">${safeAvt ? `<img src="${safeAvt}" alt="${safeName}" />` : `<span>${escapeHtmlSafe(p.name.slice(0,1).toUpperCase())}</span>`}</div>
+                <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeName}</div>
               </div>
               <div style="display:flex;gap:6px;">
-                <button class="btn-primary req-accept-btn" data-uid="${p.uid}" style="width:auto;padding:6px 12px;font-size:12px;">Nhận</button>
-                <button class="btn-secondary req-reject-btn" data-uid="${p.uid}" style="padding:6px 10px;font-size:12px;">Xóa</button>
+                <button class="btn-primary req-accept-btn" data-uid="${safeUid}" style="width:auto;padding:6px 12px;font-size:12px;">Nhận</button>
+                <button class="btn-secondary req-reject-btn" data-uid="${safeUid}" style="padding:6px 10px;font-size:12px;">Xóa</button>
               </div>
-            </div>
-          `).join("")}
+            </div>`;
+          }).join("")}
         `;
         box.querySelectorAll(".req-accept-btn").forEach((b) => {
           b.addEventListener("click", async () => {
@@ -7121,14 +7572,18 @@
       }
     }
 
+    function setFriendsSheetTab(which) {
+      ["frTabList", "frTabReqs", "frTabSent", "frTabSearch"].forEach((id) => $(id)?.classList.toggle("active", id === which));
+      if ($("frPanelListWrap")) $("frPanelListWrap").style.display = which === "frTabList" ? "flex" : "none";
+      if ($("frPanelReqs")) $("frPanelReqs").style.display = which === "frTabReqs" ? "flex" : "none";
+      if ($("frPanelSent")) $("frPanelSent").style.display = which === "frTabSent" ? "flex" : "none";
+      if ($("frPanelSearch")) $("frPanelSearch").style.display = which === "frTabSearch" ? "flex" : "none";
+    }
+
     function openFriendsSheet() {
-      renderFriendsSheetList();
-      $("frTabList").classList.add("active");
-      $("frTabReqs").classList.remove("active");
-      $("frTabSearch").classList.remove("active");
-      $("frPanelList").style.display = "flex";
-      $("frPanelReqs").style.display = "none";
-      $("frPanelSearch").style.display = "none";
+      if ($("frListSearch")) $("frListSearch").value = "";
+      renderFriendsSheetList("");
+      setFriendsSheetTab("frTabList");
       $("friendsSheet").classList.add("open");
     }
 
@@ -7508,7 +7963,7 @@
 
       $("btnReloadChat").addEventListener("click", loadChatInbox);
       $("btnCloseChatReply").addEventListener("click", () => $("chatReplySheet").classList.remove("open"));
-      $("btnSendChatReply").addEventListener("click", async () => {
+      const sendActiveChatReply = async () => {
         const msg = $("chatReplyInput").value.trim(), c = state.activeChat;
         if (!msg || !c?.withUser) return;
         $("btnSendChatReply").disabled = true;
@@ -7517,12 +7972,19 @@
             receiver_uid: c.withUser, client_token: crypto.randomUUID(), msg, moment_uid: null, from_memory: false
           });
           $("chatReplyInput").value = "";
-          $("chatReplySheet").classList.remove("open");
-          showToast("Đã gửi tin nhắn!");
+          const list = Array.isArray(state.activeChatMessages) ? state.activeChatMessages : [];
+          list.push({ sender: state.session.uid, body: msg, thumbnailUrl: "", createdAt: Math.floor(Date.now() / 1000) });
+          state.activeChatMessages = list;
+          const rawName = state.friendMap[c.withUser]?.name || "Bạn bè";
+          $("chatReplyBody").innerHTML = renderChatBubbles(list, rawName);
+          $("chatReplyBody").scrollTop = $("chatReplyBody").scrollHeight;
           loadChatInbox();
         } catch (err) { showToast(`Lỗi: ${formatErr(err)}`); }
         finally { $("btnSendChatReply").disabled = false; }
-      });
+      };
+      $("btnSendChatReply").addEventListener("click", sendActiveChatReply);
+      $("chatReplyInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendActiveChatReply(); });
+      $("btnReloadActiveChat")?.addEventListener("click", () => { if (state.activeChat) openFullChatConversation(state.activeChat); });
 
       $("btnCalPrev").addEventListener("click", () => {
         state.calMonth -= 1; if (state.calMonth < 1) { state.calMonth = 12; state.calYear -= 1; }
@@ -7541,13 +8003,92 @@
         showToast(`Đã gắn ngày phục hồi ${val}`);
       });
 
-      $("btnUnlockAdmin").addEventListener("click", () => {
-        if ($("adminPinInput").value.trim() === ADMIN_PIN) {
-          state.isAdmin = true; updateQuotaBadges();
-          $("adminStatusLabel").textContent = "Đã mở khóa Admin: Không giới hạn lượt AI!";
-          $("adminStatusLabel").style.color = "var(--ok)";
-          showToast("Mở khóa Admin thành công!");
-        } else showToast("Sai mã PIN Admin!");
+      $("btnUnlockAdmin").addEventListener("click", async () => {
+        const pin = $("adminPinInput").value.trim();
+        if (!pin) return showToast("Nhập mã quản trị trước nhé!");
+        $("btnUnlockAdmin").disabled = true;
+        try {
+          const token = await ensureValidToken();
+          const res = await fetch(`${WORKER_URL}/admin/verify`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}`, "X-Admin-Pin": pin },
+            body: JSON.stringify({ pin })
+          });
+          const j = await res.json().catch(() => ({}));
+          if (res.ok && j.ok) {
+            state.isAdmin = true;
+            state.adminPin = pin;
+            updateQuotaBadges();
+            $("adminStatusLabel").textContent = "Đã mở khóa Admin phía máy chủ: Không giới hạn lượt AI!";
+            $("adminStatusLabel").style.color = "var(--ok)";
+            showToast("Mở khóa Admin thành công!");
+          } else {
+            showToast(j.error || "Sai mã PIN Admin!");
+          }
+        } catch (err) {
+          showToast(`Lỗi kiểm tra PIN: ${formatErr(err)}`);
+        } finally {
+          $("btnUnlockAdmin").disabled = false;
+        }
+      });
+
+      // Profile Editor (Name + Avatar)
+      $("btnSaveProfile")?.addEventListener("click", async () => {
+        const first = ($("profEditFirst")?.value || "").trim();
+        const last = ($("profEditLast")?.value || "").trim();
+        if (!first && !last) return showToast("Nhập ít nhất Tên hiển thị nhé!");
+        $("btnSaveProfile").disabled = true;
+        try {
+          await callRpc("changeProfileInfo", { first_name: first, last_name: last })
+            .catch(() => callRpc("updateProfile", { first_name: first, last_name: last }));
+          state.userFirstName = first;
+          state.userLastName = last;
+          const fullName = [first, last].filter(Boolean).join(" ").trim();
+          state.session.displayName = fullName;
+          $("profNameLabel").textContent = fullName;
+          $("profEditStatus").textContent = "✅ Đã cập nhật tên hiển thị thành công!";
+          showToast("Đã lưu tên hiển thị!");
+        } catch (err) {
+          showToast(`Lỗi đổi tên: ${formatErr(err)}`, 3400);
+        } finally {
+          $("btnSaveProfile").disabled = false;
+        }
+      });
+
+      $("profEditAvatarInput")?.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        $("profEditStatus").textContent = "Đang tải ảnh đại diện lên...";
+        try {
+          const blob = await new Promise((resolve, reject) => {
+            const u = URL.createObjectURL(file);
+            const im = new Image();
+            im.onload = () => {
+              const s = Math.min(im.width, im.height);
+              const c = document.createElement("canvas");
+              c.width = 512; c.height = 512;
+              c.getContext("2d").drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 512, 512);
+              URL.revokeObjectURL(u);
+              c.toBlob((b) => b ? resolve(b) : reject(new Error("Lỗi nén ảnh")), "image/jpeg", 0.9);
+            };
+            im.onerror = () => { URL.revokeObjectURL(u); reject(new Error("Không đọc được ảnh")); };
+            im.src = u;
+          });
+          const url = await uploadBlobToStorage(blob, false);
+          await callRpc("changeProfileInfo", { profile_picture_url: url })
+            .catch(() => callRpc("updateProfile", { profile_picture_url: url }));
+          const cdnUrl = safeImgUrl(replaceFirebaseWithCDN(url));
+          if (cdnUrl) {
+            $("btnTopAvatar").innerHTML = `<img src="${cdnUrl}" alt="avt" />`;
+            $("profAvatarBig").innerHTML = `<img src="${cdnUrl}" alt="avt" />`;
+          }
+          $("profEditStatus").textContent = "✅ Đã cập nhật ảnh đại diện!";
+          showToast("Đã đổi ảnh đại diện Locket!");
+        } catch (err) {
+          $("profEditStatus").textContent = `Lỗi đổi ảnh: ${formatErr(err)}`;
+          showToast(`Lỗi đổi ảnh: ${formatErr(err)}`, 3400);
+        }
       });
       $("btnLogout").addEventListener("click", () => {
         try { localStorage.removeItem("locket_share_session_v1"); } catch {}
@@ -7619,13 +8160,13 @@
         $("histTabFeed").classList.remove("active");
         renderGrid();
       });
-      document.querySelectorAll("[data-hfilter]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.historyFilter = btn.dataset.hfilter;
-          document.querySelectorAll("[data-hfilter]").forEach((x) => x.classList.toggle("active", x === btn));
-          renderGrid();
-        });
+      $("btnHistoryFriendFilter")?.addEventListener("click", () => {
+        if ($("historyFilterSearch")) $("historyFilterSearch").value = "";
+        renderHistoryFilterSheet("");
+        $("historyFilterSheet").classList.add("open");
       });
+      $("btnCloseHistoryFilter")?.addEventListener("click", () => $("historyFilterSheet").classList.remove("open"));
+      $("historyFilterSearch")?.addEventListener("input", (e) => renderHistoryFilterSheet(e.target.value));
 
       // Custom Thumbnail (Locket 2 mặt)
       $("customThumbInput").addEventListener("change", (e) => {
@@ -7683,42 +8224,46 @@
 
       // Friends Sheet bindings
       $("btnCloseFriendsSheet").addEventListener("click", () => $("friendsSheet").classList.remove("open"));
+      $("frListSearch")?.addEventListener("input", (e) => renderFriendsSheetList(e.target.value));
       $("frTabList").addEventListener("click", () => {
-        $("frTabList").classList.add("active"); $("frTabReqs").classList.remove("active"); $("frTabSearch").classList.remove("active");
-        $("frPanelList").style.display = "flex"; $("frPanelReqs").style.display = "none"; $("frPanelSearch").style.display = "none";
-        renderFriendsSheetList();
+        setFriendsSheetTab("frTabList");
+        renderFriendsSheetList($("frListSearch")?.value || "");
       });
       $("frTabReqs").addEventListener("click", () => {
-        $("frTabReqs").classList.add("active"); $("frTabList").classList.remove("active"); $("frTabSearch").classList.remove("active");
-        $("frPanelReqs").style.display = "flex"; $("frPanelList").style.display = "none"; $("frPanelSearch").style.display = "none";
+        setFriendsSheetTab("frTabReqs");
         loadIncomingRequestsSheet();
       });
+      $("frTabSent")?.addEventListener("click", () => {
+        setFriendsSheetTab("frTabSent");
+        loadOutgoingRequestsSheet();
+      });
       $("frTabSearch").addEventListener("click", () => {
-        $("frTabSearch").classList.add("active"); $("frTabList").classList.remove("active"); $("frTabReqs").classList.remove("active");
-        $("frPanelSearch").style.display = "flex"; $("frPanelList").style.display = "none"; $("frPanelReqs").style.display = "none";
+        setFriendsSheetTab("frTabSearch");
       });
       $("btnSearchUser").addEventListener("click", async () => {
         const q = $("frSearchInput").value.trim().replace(/^@/, "");
         if (!q) return showToast("Nhập username trước nhé!");
         const out = $("frSearchResult");
-        out.innerHTML = `<div style="color:var(--muted);font-size:13px;">Đang tìm @${q}...</div>`;
+        out.innerHTML = `<div style="color:var(--muted);font-size:13px;">Đang tìm @${escapeHtmlSafe(q)}...</div>`;
         try {
           const res = await callRpc("getUserByUsername", { username: q }).catch(() => callRpc("fetchUserV2", { username: q }));
           const u = res?.result?.data || res?.result || {};
           const uid = u.uid || u.user_uid || "";
           if (!uid) {
-            out.innerHTML = `<div style="color:var(--muted);font-size:13px;">Không tìm thấy người dùng @${q}</div>`;
+            out.innerHTML = `<div style="color:var(--muted);font-size:13px;">Không tìm thấy người dùng @${escapeHtmlSafe(q)}</div>`;
             return;
           }
           const name = [u.first_name, u.last_name].filter(Boolean).join(" ").trim() || u.username || q;
-          const avt = replaceFirebaseWithCDN(u.profile_picture_url || "");
+          const safeName = escapeHtmlSafe(name);
+          const safeAvt = safeImgUrl(replaceFirebaseWithCDN(u.profile_picture_url || ""));
+          const safeUname = escapeHtmlSafe(u.username || q);
           out.innerHTML = `
             <div class="friend-req-row">
               <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                <div class="feed-avt">${avt ? `<img src="${avt}" alt="${name}" />` : `<span>${name.slice(0,1).toUpperCase()}</span>`}</div>
+                <div class="feed-avt">${safeAvt ? `<img src="${safeAvt}" alt="${safeName}" />` : `<span>${escapeHtmlSafe(name.slice(0,1).toUpperCase())}</span>`}</div>
                 <div>
-                  <div style="font-size:14px;font-weight:700;">${name}</div>
-                  <div style="font-size:11px;color:var(--muted);">@${u.username || q}</div>
+                  <div style="font-size:14px;font-weight:700;">${safeName}</div>
+                  <div style="font-size:11px;color:var(--muted);">@${safeUname}</div>
                 </div>
               </div>
               <button id="btnAddFoundUser" class="btn-primary" style="width:auto;padding:7px 14px;font-size:12px;">Kết bạn</button>
@@ -7742,6 +8287,39 @@
       document.querySelectorAll(".sheet-backdrop").forEach((bd) => {
         bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("open"); });
       });
+
+      // Swipe Navigation (Locket iOS style: Left -> Chat, Right -> Cal, Up on Cam -> Grid)
+      const stageEl = document.querySelector(".main-stage");
+      if (stageEl) {
+        let swX = 0, swY = 0, swActive = false;
+        stageEl.addEventListener("touchstart", (e) => {
+          if (e.touches.length !== 1) { swActive = false; return; }
+          if (e.target.closest(".friends-strip, .cam-carousel-scroll, .fx-hscroll, input, textarea")) { swActive = false; return; }
+          if ($("sendStage").classList.contains("active")) { swActive = false; return; }
+          swX = e.touches[0].clientX;
+          swY = e.touches[0].clientY;
+          swActive = true;
+        }, { passive: true });
+        stageEl.addEventListener("touchend", (e) => {
+          if (!swActive || !e.changedTouches?.length) return;
+          swActive = false;
+          const dx = e.changedTouches[0].clientX - swX;
+          const dy = e.changedTouches[0].clientY - swY;
+          const absX = Math.abs(dx), absY = Math.abs(dy);
+          if (absX > 65 && absX > absY * 1.35) {
+            if ($("panelCam").classList.contains("active")) {
+              if (dx > 0) switchTab("cal");
+              else switchTab("chat");
+            } else if ($("panelCal").classList.contains("active") && dx < 0) {
+              switchTab("cam");
+            } else if ($("panelChat").classList.contains("active") && dx > 0) {
+              switchTab("cam");
+            }
+          } else if (dy < -75 && absY > absX * 1.4 && $("panelCam").classList.contains("active")) {
+            switchTab("grid");
+          }
+        }, { passive: true });
+      }
     }
 
     function onAuthenticated() {
