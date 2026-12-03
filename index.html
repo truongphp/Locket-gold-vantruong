@@ -1812,12 +1812,11 @@
             <!-- Top subtle pills -->
             <div class="cam-top-controls">
               <div class="cam-top-group">
-                <button id="btnPolaroid" class="cam-pill-mini" title="Khung ảnh Polaroid">🖼️ Polaroid</button>
-                <button id="btnCamTimer" class="cam-pill-mini" title="Hẹn giờ chụp">⏱️ Tắt</button>
-                <button id="btnDualCam" class="cam-pill-mini" title="Chụp 2 cam trước & sau kiểu BeReal">📸 2 Cam</button>
+                <button id="btnClearFrame" class="cam-pill-mini" style="display:none;">✕ Bỏ khung</button>
+                <button id="btnActiveModeBadge" class="cam-pill-mini on" style="display:none;" title="Chạm để tắt chế độ đang bật"></button>
               </div>
               <div class="cam-top-group">
-                <button id="btnClearFrame" class="cam-pill-mini" style="display:none;">✕ Bỏ khung</button>
+                <button id="btnCamTimer" class="cam-pill-mini" title="Hẹn giờ chụp">⏱️</button>
               </div>
             </div>
 
@@ -2382,7 +2381,8 @@
       dateStamp: false,
       rainOverlay: false,
       rainOverlayCanvas: null,
-      frameViewMode: "slots",
+      frameViewMode: "hot",
+      frameSubMode: "slots",
       boothMode: false,
       boothCapturing: false,
       camTimerSec: 0,
@@ -2983,17 +2983,30 @@
 
       const boxes = state.activeFrameSlots;
       if (boxes && boxes.length >= shotCount) {
+        const slotLayer = document.createElement("canvas");
+        slotLayer.width = 1080; slotLayer.height = 1080;
+        const sctx = slotLayer.getContext("2d");
         for (let i = 0; i < shotCount; i++) {
           const b = boxes[i];
           const sSide = Math.max(b.w, b.h);
           const dx = b.x + (b.w - sSide) / 2;
           const dy = b.y + (b.h - sSide) / 2;
-          gctx.save();
-          gctx.beginPath();
-          gctx.rect(b.x, b.y, b.w, b.h);
-          gctx.clip();
-          gctx.drawImage(shots[i], dx, dy, sSide, sSide);
-          gctx.restore();
+          if (b.maskCanvas) {
+            sctx.globalCompositeOperation = "source-over";
+            sctx.clearRect(0, 0, 1080, 1080);
+            sctx.drawImage(shots[i], dx, dy, sSide, sSide);
+            sctx.globalCompositeOperation = "destination-in";
+            sctx.drawImage(b.maskCanvas, 0, 0, 1080, 1080);
+            sctx.globalCompositeOperation = "source-over";
+            gctx.drawImage(slotLayer, 0, 0);
+          } else {
+            gctx.save();
+            gctx.beginPath();
+            gctx.rect(b.x, b.y, b.w, b.h);
+            gctx.clip();
+            gctx.drawImage(shots[i], dx, dy, sSide, sSide);
+            gctx.restore();
+          }
         }
       } else if (shotCount === 2) {
         const pad = 26, gap = 18, w = (1080 - pad * 2 - gap) / 2, h = 1080 - pad * 2;
@@ -3407,14 +3420,26 @@
       return city ? `${city} • ${dateStr}` : dateStr;
     }
 
+    function syncActiveModeBadge() {
+      const badge = $("btnActiveModeBadge");
+      if (!badge) return;
+      const parts = [];
+      if (state.dualCamMode) parts.push("📸 2 Cam");
+      if (state.polaroidStyle === "dark") parts.push("🖼️ Đen");
+      else if (state.polaroidStyle === "blur") parts.push("🎞️ Mờ+Dính");
+      if (parts.length) {
+        badge.textContent = `✕ ${parts.join(" • ")}`;
+        badge.style.display = "inline-flex";
+      } else {
+        badge.style.display = "none";
+      }
+    }
+
     function syncPolaroidUI() {
       const style = state.polaroidStyle || "off";
       const on = style !== "off";
       const label = (state.polaroidNote || "").trim() || getDefaultPolaroidText();
-      if ($("btnPolaroid")) {
-        $("btnPolaroid").classList.toggle("on", on);
-        $("btnPolaroid").textContent = style === "dark" ? "🖼️ Đen" : (style === "blur" ? "🎞️ Mờ+Dính" : "🖼️ Polaroid");
-      }
+      syncActiveModeBadge();
       document.querySelectorAll("#polaroidTools [data-pstyle]").forEach((b) => {
         b.classList.toggle("on", b.dataset.pstyle === style);
       });
@@ -5135,11 +5160,33 @@
           if (area >= minArea) {
             const scale = 1080 / ds;
             const pad = 16;
+            // Build exact dilated pixel mask for this connected cutout so adjacent shaped slots (e.g. hearts) never overlap
+            const maskCanvas = document.createElement("canvas");
+            maskCanvas.width = ds; maskCanvas.height = ds;
+            const mctx = maskCanvas.getContext("2d");
+            const mImg = mctx.createImageData(ds, ds);
+            const md = mImg.data;
+            for (let k = 0; k < tail; k++) {
+              const p = q[k];
+              const px = p % ds, py = (p / ds) | 0;
+              for (let dy = -1; dy <= 1; dy++) {
+                const ny = py + dy;
+                if (ny < 0 || ny >= ds) continue;
+                for (let dx = -1; dx <= 1; dx++) {
+                  const nx = px + dx;
+                  if (nx < 0 || nx >= ds) continue;
+                  const o = (ny * ds + nx) * 4;
+                  md[o] = 255; md[o + 1] = 255; md[o + 2] = 255; md[o + 3] = 255;
+                }
+              }
+            }
+            mctx.putImageData(mImg, 0, 0);
             boxes.push({
               x: Math.max(0, Math.round(minX * scale) - pad),
               y: Math.max(0, Math.round(minY * scale) - pad),
               w: Math.min(1080, Math.round((maxX - minX + 1) * scale) + pad * 2),
-              h: Math.min(1080, Math.round((maxY - minY + 1) * scale) + pad * 2)
+              h: Math.min(1080, Math.round((maxY - minY + 1) * scale) + pad * 2),
+              maskCanvas
             });
           }
         }
@@ -5260,6 +5307,57 @@
       }
     }
 
+    const HOT_FRAME_IDS = {
+      "Khung 1 ảnh": [
+        "spotify_glass", "birthday_pastel_1slot", "xmas_kitty_1slot", "winter_ice_1slot",
+        "pb_khung1_locket_camera", "pb_khung1_spotifyPC", "pb_khung1_hello_kitty_hong_pastel"
+      ],
+      "Khung ghép 2 ảnh": [
+        "pb_khung2_Polaroid_vintage", "pb_khung2_merry_christmas", "pb_khung2_camera_pic",
+        "pb_khung2_anhco", "pb_khung2_len_do", "pb_khung2_thelove"
+      ],
+      "Khung ghép 3 ảnh": [
+        "pb_khung3_we_are_friend", "pb_khung3_google", "pb_khung3_polaroid2",
+        "pb_khung3_Vinyl", "pb_khung3_photodump"
+      ],
+      "Khung ghép 4 ảnh": [
+        "shin_starry", "yellow_checker", "winter_ice_2x2", "pb_khung4_merry_christmas",
+        "pb_khung4_happy_birthday", "pb_khung4_likeble",
+        "pb_khung4_vit_da_ngoai", "pb_khung4_bo_xanh", "pb_khung4_snoopy", "pb_khung4_hoi_ban_hoat_hinh",
+        "pb_khung4_khung_long_pastel", "pb_khung4_bt21_tim", "pb_khung4_gau_cookie", "pb_khung4_capybara_tra_sua",
+        "pb_khung4_pudding_vang", "pb_khung4_meo_tiem_banh", "pb_khung4_cinnamoroll_may_xanh", "pb_khung4_minions",
+        "pb_khung4_tiem_banh_mat_ong", "pb_khung4_totoro_rung_xanh", "pb_khung4_kuromi_no_tim", "pb_khung4_cho_vang_cau_vong",
+        "pb_khung4_conan_trinh_tham", "pb_khung4_tho_dau_tay", "pb_khung4_cinnamoroll_thien_than", "pb_khung4_bt21_do",
+        "pb_khung4_capybara_ca_phe", "pb_khung4_my_melody_hong", "pb_khung4_loopy_tra_sua", "pb_khung4_koala_may_xanh",
+        "pb_khung4_totoro", "pb_khung4_kuromi_tim", "pb_khung4_gau_ngu_trang_sao", "pb_khung4_bt21_party",
+        "pb_khung4_scrapbook_xanh", "pb_khung4_vit_vuon_hoa", "pb_khung4_bts", "pb_khung4_conan",
+        "pb_khung4_cortis", "pb_khung4_doraemon", "pb_khung4_dragon_ball", "pb_khung4_one_piece",
+        "pb_khung4_thuy_thu_mat_trang", "pb_khung4_shin_cau_vong"
+      ]
+    };
+
+    const FX_CAT_ICONS = {
+      "Khung 1 ảnh": "🖼️",
+      "Khung ghép 2 ảnh": "✌️",
+      "Khung ghép 3 ảnh": "✨",
+      "Khung ghép 4 ảnh": "🎀",
+      "Hoạt hình, Nhân vật & Idol": "🧸",
+      "Phim ảnh, Polaroid & Scrapbook": "🎞️",
+      "Âm nhạc, Pastel & Cá tính": "🎵",
+      "Tình yêu & Hội bạn thân": "💖",
+      "Noel, Mùa đông & Sinh nhật": "🎄",
+      "Nghề Nghiệp AI": "👔",
+      "Hoạt hình AI": "🎨",
+      "Phong cách AI": "🎬",
+      "Xu hướng & Hiệu ứng AI": "🔥"
+    };
+
+    function renderFrameTileHtml(fr) {
+      const act = state.activeFrame?.id === fr.id ? "active" : "";
+      const imgEl = fr.url ? `<img src="${fr.url}" loading="lazy" alt="${fr.name}" />` : `<div style="width:100%;height:100%;background:${fr.bg};"></div>`;
+      return `<div class="fx-tile ${act}" data-frame-id="${fr.id}"><div class="fx-thumb">${imgEl}</div><span>${fr.name}</span></div>`;
+    }
+
     function renderFxSheet(searchQ = "") {
       const q = searchQ.trim().toLowerCase();
       const body = $("fxDrawerBody");
@@ -5270,17 +5368,13 @@
         const aMatches = AI_STYLES.filter((a) => a.name.toLowerCase().includes(q) || a.cat.toLowerCase().includes(q));
         let sh = "";
         if (fMatches.length) {
-          sh += `<div class="fx-section-title">Tone màu &amp; Bộ lọc (${fMatches.length})</div><div class="fx-hscroll">${fMatches.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}</div>`;
+          sh += `<div class="fx-section-title">🎞️ Tone màu &amp; Bộ lọc (${fMatches.length})</div><div class="fx-hscroll">${fMatches.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}</div>`;
         }
         if (aMatches.length) {
-          sh += `<div class="fx-section-title">AI &amp; Nghề Nghiệp (${aMatches.length})</div><div class="fx-hscroll">${aMatches.map((a) => `<div class="fx-tile ${state.pendingAiStyle?.id === a.id ? "active" : ""}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`).join("")}</div>`;
+          sh += `<div class="fx-section-title">🤖 AI &amp; Nghề Nghiệp (${aMatches.length})</div><div class="fx-hscroll">${aMatches.map((a) => `<div class="fx-tile ${state.pendingAiStyle?.id === a.id ? "active" : ""}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`).join("")}</div>`;
         }
-        sh += `<div class="fx-section-title">Khung viền (${matches.length})</div>
-          <div class="frame-grid">${matches.slice(0, 80).map((fr) => {
-            const act = state.activeFrame?.id === fr.id ? "active" : "";
-            const imgEl = fr.url ? `<img src="${fr.url}" loading="lazy" alt="${fr.name}" />` : `<div style="width:100%;height:100%;background:${fr.bg};"></div>`;
-            return `<div class="fx-tile ${act}" data-frame-id="${fr.id}"><div class="fx-thumb">${imgEl}</div><span>${fr.name}</span></div>`;
-          }).join("")}</div>`;
+        sh += `<div class="fx-section-title">🖼️ Khung viền (${matches.length})</div>
+          <div class="frame-grid">${matches.slice(0, 80).map(renderFrameTileHtml).join("")}</div>`;
         body.innerHTML = sh;
       } else {
         const warps = RETRO_FILTERS.filter((f) => f.group === "warp");
@@ -5288,33 +5382,72 @@
         const beauties = RETRO_FILTERS.filter((f) => f.group === "beauty");
 
         let topHtml = `
-          <div>
-            <div class="fx-section-title">Biến hình &amp; Gương</div>
-            <div class="fx-hscroll">
-              <div class="fx-tile ${state.activeFilter === "none" ? "active" : ""}" data-fid="none"><div class="fx-thumb">⚪</div><span>Gốc</span></div>
-              ${warps.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
-            </div>
-          </div>
-          <div>
-            <div class="fx-section-title">Màu Phim &amp; Máy ảnh</div>
-            <div class="fx-hscroll">
-              <div class="fx-tile ${state.rainOverlay ? "active" : ""}" id="fxRainTile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
-              ${films.filter((f) => f.id !== "none").map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
-            </div>
-          </div>
-          <div class="seg-tabs" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0;">
-            <button class="seg-tab ${state.frameViewMode === "slots" ? "active" : ""}" data-fxtab="slots" style="padding:7px 4px;font-size:11px;white-space:nowrap;">Photobooth</button>
-            <button class="seg-tab ${state.frameViewMode === "theme" ? "active" : ""}" data-fxtab="theme" style="padding:7px 4px;font-size:11px;white-space:nowrap;">Chủ Đề</button>
-            <button class="seg-tab ${state.frameViewMode === "tone" ? "active" : ""}" data-fxtab="tone" style="padding:7px 4px;font-size:11px;white-space:nowrap;">Tone Da</button>
-            <button class="seg-tab ${state.frameViewMode === "ai" ? "active" : ""}" data-fxtab="ai" style="padding:7px 4px;font-size:11px;white-space:nowrap;">AI &amp; Nghề</button>
+          <div class="seg-tabs" style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0 0 6px;">
+            <button class="seg-tab ${state.frameViewMode === "hot" ? "active" : ""}" data-fxtab="hot" style="padding:7px 4px;font-size:11px;white-space:nowrap;">🔥 HOT</button>
+            <button class="seg-tab ${state.frameViewMode === "filters" ? "active" : ""}" data-fxtab="filters" style="padding:7px 4px;font-size:11px;white-space:nowrap;">🎞️ Bộ lọc</button>
+            <button class="seg-tab ${state.frameViewMode === "slots" ? "active" : ""}" data-fxtab="slots" style="padding:7px 4px;font-size:11px;white-space:nowrap;">🖼️ Khung</button>
+            <button class="seg-tab ${state.frameViewMode === "ai" ? "active" : ""}" data-fxtab="ai" style="padding:7px 4px;font-size:11px;white-space:nowrap;">✨ AI</button>
           </div>
         `;
 
         let tabHtml = "";
-        if (state.frameViewMode === "tone") {
+        if (state.frameViewMode === "hot") {
+          const fisheye = warps.find((f) => f.id === "fisheye") || warps[0];
+          tabHtml += `
+            <div>
+              <div class="fx-section-title">🔥 Máy ảnh HOT</div>
+              <div class="fx-hscroll">
+                <div class="fx-tile ${state.dualCamMode ? "active" : ""}" id="fxDualCamTile"><div class="fx-thumb">📸</div><span>2 Cam</span></div>
+                <div class="fx-tile ${state.polaroidStyle === "dark" ? "active" : ""}" data-fx-polaroid="dark"><div class="fx-thumb">🖼️</div><span>Polaroid Đen</span></div>
+                <div class="fx-tile ${state.polaroidStyle === "blur" ? "active" : ""}" data-fx-polaroid="blur"><div class="fx-thumb">🎞️</div><span>Mờ + Dính</span></div>
+                <div class="fx-tile ${state.rainOverlay ? "active" : ""}" id="fxRainTile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
+                ${fisheye ? `<div class="fx-tile ${state.activeFilter === fisheye.id ? "active" : ""}" data-fid="${fisheye.id}"><div class="fx-thumb">${fisheye.icon}</div><span>${fisheye.name}</span></div>` : ""}
+              </div>
+            </div>`;
+
+          const frameById = new Map(FRAMES_DATA.map((fr) => [fr.id, fr]));
+          Object.entries(HOT_FRAME_IDS).forEach(([slotLabel, idList]) => {
+            const items = idList.map((id) => frameById.get(id)).filter(Boolean);
+            if (!items.length) return;
+            const ico = FX_CAT_ICONS[slotLabel] || "🖼️";
+            tabHtml += `
+              <div>
+                <div class="fx-section-title">${ico} ${slotLabel} HOT (${items.length})</div>
+                <div class="fx-hscroll">${items.map(renderFrameTileHtml).join("")}</div>
+              </div>`;
+          });
+
+          const hotAi = AI_STYLES.filter((a) => a.cat === "Nghề Nghiệp AI" || a.id === "ai_ceo" || a.id === "ai_cheek_kiss");
+          if (hotAi.length) {
+            tabHtml += `
+              <div>
+                <div class="fx-section-title">🤖 AI Nghề &amp; Xu hướng HOT (${hotAi.length})</div>
+                <div class="fx-hscroll">
+                  ${hotAi.map((a) => {
+                    const act = state.pendingAiStyle?.id === a.id ? "active" : "";
+                    return `<div class="fx-tile ${act}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`;
+                  }).join("")}
+                </div>
+              </div>`;
+          }
+        } else if (state.frameViewMode === "filters") {
           tabHtml = `
             <div>
-              <div class="fx-section-title">Tone Màu Da (${beauties.length} kiểu • Giữ nguyên mặt)</div>
+              <div class="fx-section-title">🪞 Biến hình &amp; Gương</div>
+              <div class="fx-hscroll">
+                <div class="fx-tile ${state.activeFilter === "none" ? "active" : ""}" data-fid="none"><div class="fx-thumb">⚪</div><span>Gốc</span></div>
+                ${warps.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
+              </div>
+            </div>
+            <div>
+              <div class="fx-section-title">🎞️ Màu Phim &amp; Máy ảnh</div>
+              <div class="fx-hscroll">
+                <div class="fx-tile ${state.rainOverlay ? "active" : ""}" id="fxRainTile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
+                ${films.filter((f) => f.id !== "none").map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
+              </div>
+            </div>
+            <div>
+              <div class="fx-section-title">✨ Tone Màu Da (${beauties.length} kiểu • Giữ nguyên mặt)</div>
               <div class="frame-grid">
                 ${beauties.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
               </div>
@@ -5323,9 +5456,10 @@
           const aiCats = {};
           AI_STYLES.forEach((a) => { (aiCats[a.cat] = aiCats[a.cat] || []).push(a); });
           Object.entries(aiCats).forEach(([acat, alist]) => {
+            const ico = FX_CAT_ICONS[acat] || "✨";
             tabHtml += `
               <div>
-                <div class="fx-section-title">${acat} (${alist.length})</div>
+                <div class="fx-section-title">${ico} ${acat} (${alist.length})</div>
                 <div class="fx-hscroll">
                   ${alist.map((a) => {
                     const act = state.pendingAiStyle?.id === a.id ? "active" : "";
@@ -5335,12 +5469,18 @@
               </div>`;
           });
         } else {
-          const orderList = state.frameViewMode === "theme"
+          const sub = state.frameSubMode || "slots";
+          tabHtml += `
+            <div style="display:flex;gap:6px;margin-bottom:4px;">
+              <button class="cam-pill-mini ${sub === "slots" ? "on" : ""}" data-fxsub="slots">📸 Theo số ô</button>
+              <button class="cam-pill-mini ${sub === "theme" ? "on" : ""}" data-fxsub="theme">🎨 Theo chủ đề</button>
+            </div>`;
+          const orderList = sub === "theme"
             ? ["Hoạt hình, Nhân vật & Idol", "Phim ảnh, Polaroid & Scrapbook", "Âm nhạc, Pastel & Cá tính", "Tình yêu & Hội bạn thân", "Noel, Mùa đông & Sinh nhật"]
             : ["Khung 1 ảnh", "Khung ghép 2 ảnh", "Khung ghép 3 ảnh", "Khung ghép 4 ảnh"];
           const catMap = {};
           FRAMES_DATA.forEach((fr) => {
-            const key = state.frameViewMode === "theme" ? fr.themeCat : fr.slotCat;
+            const key = sub === "theme" ? fr.themeCat : fr.slotCat;
             (catMap[key] = catMap[key] || []).push(fr);
           });
           const sortedCats = Object.entries(catMap).sort((a, b) => {
@@ -5349,16 +5489,11 @@
             return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
           });
           sortedCats.forEach(([cat, list]) => {
+            const ico = FX_CAT_ICONS[cat] || "🖼️";
             tabHtml += `
               <div>
-                <div class="fx-section-title">${cat} (${list.length})</div>
-                <div class="fx-hscroll">
-                  ${list.map((fr) => {
-                    const act = state.activeFrame?.id === fr.id ? "active" : "";
-                    const imgEl = fr.url ? `<img src="${fr.url}" loading="lazy" alt="${fr.name}" />` : `<div style="width:100%;height:100%;background:${fr.bg};"></div>`;
-                    return `<div class="fx-tile ${act}" data-frame-id="${fr.id}"><div class="fx-thumb">${imgEl}</div><span>${fr.name}</span></div>`;
-                  }).join("")}
-                </div>
+                <div class="fx-section-title">${ico} ${cat} (${list.length})</div>
+                <div class="fx-hscroll">${list.map(renderFrameTileHtml).join("")}</div>
               </div>`;
           });
         }
@@ -5366,6 +5501,37 @@
         body.querySelectorAll("[data-fxtab]").forEach((btn) => {
           btn.addEventListener("click", () => {
             state.frameViewMode = btn.dataset.fxtab;
+            renderFxSheet($("fxFrameSearch").value);
+          });
+        });
+        body.querySelectorAll("[data-fxsub]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.frameSubMode = btn.dataset.fxsub;
+            renderFxSheet($("fxFrameSearch").value);
+          });
+        });
+        if ($("fxDualCamTile")) {
+          $("fxDualCamTile").addEventListener("click", () => {
+            state.dualCamMode = !state.dualCamMode;
+            syncActiveModeBadge();
+            showToast(state.dualCamMode ? "📸 Đã bật chế độ 2 Cam kiểu BeReal" : "Đã tắt chế độ 2 Cam");
+            renderFxSheet($("fxFrameSearch").value);
+          });
+        }
+        body.querySelectorAll("[data-fx-polaroid]").forEach((tile) => {
+          tile.addEventListener("click", async () => {
+            const target = tile.dataset.fxPolaroid;
+            state.polaroidStyle = state.polaroidStyle === target ? "off" : target;
+            syncPolaroidUI();
+            if (state.polaroidStyle !== "off") {
+              ensurePolaroidLocationLabel();
+              showToast(state.polaroidStyle === "dark" ? "🖼️ Đã bật Polaroid Nền đen" : "🎞️ Đã bật Polaroid Mờ + Băng dính");
+            } else {
+              showToast("Đã tắt khung Polaroid");
+            }
+            if ($("sendStage").classList.contains("active")) {
+              await applyPolaroidToCurrentPhoto();
+            }
             renderFxSheet($("fxFrameSearch").value);
           });
         });
@@ -6810,14 +6976,14 @@
         const steps = [0, 3, 5, 10];
         const next = steps[(steps.indexOf(state.camTimerSec) + 1) % steps.length];
         state.camTimerSec = next;
-        $("btnCamTimer").textContent = next ? `⏱️ ${next}s` : "⏱️ Tắt";
+        $("btnCamTimer").textContent = next ? `⏱️ ${next}s` : "⏱️";
         $("btnCamTimer").classList.toggle("on", next > 0);
       });
-      $("btnDualCam")?.addEventListener("click", () => {
-        state.dualCamMode = !state.dualCamMode;
-        $("btnDualCam").classList.toggle("on", state.dualCamMode);
-        $("btnDualCam").textContent = state.dualCamMode ? "📸 2 Cam: Bật" : "📸 2 Cam";
-        showToast(state.dualCamMode ? "Đã bật Dual-Cam (chụp cam 1 rồi tự lật sang cam 2)" : "Đã tắt Dual-Cam");
+      $("btnActiveModeBadge")?.addEventListener("click", () => {
+        state.dualCamMode = false;
+        state.polaroidStyle = "off";
+        syncPolaroidUI();
+        showToast("Đã tắt chế độ 2 Cam & Polaroid");
       });
       $("btnDualSwap")?.addEventListener("click", async () => {
         if (!state.dualMainCanvas || !state.dualPipCanvas) return;
