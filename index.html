@@ -1723,51 +1723,31 @@
       gap: 6px;
     }
     .ai-cap-gen-btn:disabled { opacity: 0.6; cursor: wait; }
-    .polaroid-live-guide {
-      position: absolute;
-      inset: 0;
-      z-index: 4;
-      pointer-events: none;
-      display: none;
-      border-top: 22px solid #F8F7F4;
-      border-left: 22px solid #F8F7F4;
-      border-right: 22px solid #F8F7F4;
-      border-bottom: 62px solid #F8F7F4;
-      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-    }
-    .polaroid-live-guide.on { display: block; }
-    .polaroid-live-label {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -52px;
-      text-align: center;
-      font-family: "Caveat", "Bradley Hand", "Segoe Print", cursive;
-      font-size: 22px;
-      font-weight: 700;
-      color: #1E1E22;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      padding: 0 10px;
-    }
     .polaroid-tools {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 8px;
+      gap: 6px;
       margin: 4px 0 6px;
       padding: 0 6px;
     }
+    .polaroid-tools-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
     .polaroid-note-input {
-      flex: 1;
-      max-width: 230px;
-      padding: 6px 11px;
+      width: 100%;
+      max-width: 290px;
+      padding: 6px 12px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.18);
       background: rgba(255, 255, 255, 0.08);
       color: #fff;
       font-size: 12px;
+      text-align: center;
       outline: none;
     }
     .polaroid-note-input:focus {
@@ -1828,10 +1808,6 @@
             <video id="camVideo" playsinline autoplay muted></video>
             <canvas id="camPreviewCanvas" width="720" height="720"></canvas>
             <img id="camFrameOverlay" alt="frame" />
-
-            <div id="polaroidLiveGuide" class="polaroid-live-guide">
-              <div id="polaroidLiveLabel" class="polaroid-live-label"></div>
-            </div>
 
             <!-- Top subtle pills -->
             <div class="cam-top-controls">
@@ -1962,7 +1938,12 @@
             <button id="btnDualCorner" class="cam-pill-mini">📐 Đổi góc PiP</button>
           </div>
           <div id="polaroidTools" class="polaroid-tools" style="display:none;">
-            <button id="btnSendPolaroid" class="cam-pill-mini">🖼️ Polaroid</button>
+            <div class="polaroid-tools-row">
+              <button class="cam-pill-mini" data-pstyle="off">Gốc</button>
+              <button class="cam-pill-mini" data-pstyle="dark">🖼️ Đen</button>
+              <button class="cam-pill-mini" data-pstyle="blur">🎞️ Mờ + Dính</button>
+              <button id="btnPolaroidTilt" class="cam-pill-mini" style="display:none;" title="Đổi góc nghiêng">↺ Nghiêng</button>
+            </div>
             <input id="polaroidNoteInput" class="polaroid-note-input" type="text" placeholder="Sửa chữ viết tay Polaroid..." style="display:none;" />
           </div>
 
@@ -2409,7 +2390,8 @@
       dualMainCanvas: null,
       dualPipCanvas: null,
       dualPipCorner: 0,
-      polaroidMode: false,
+      polaroidStyle: "off", // "off" | "dark" | "blur"
+      polaroidTilt: -5,
       polaroidRawBlob: null,
       polaroidNote: "",
       polaroidCustomEdited: false,
@@ -3426,21 +3408,19 @@
     }
 
     function syncPolaroidUI() {
-      const on = Boolean(state.polaroidMode);
+      const style = state.polaroidStyle || "off";
+      const on = style !== "off";
       const label = (state.polaroidNote || "").trim() || getDefaultPolaroidText();
       if ($("btnPolaroid")) {
         $("btnPolaroid").classList.toggle("on", on);
-        $("btnPolaroid").textContent = on ? "🖼️ Polaroid: Bật" : "🖼️ Polaroid";
+        $("btnPolaroid").textContent = style === "dark" ? "🖼️ Đen" : (style === "blur" ? "🎞️ Mờ+Dính" : "🖼️ Polaroid");
       }
-      if ($("polaroidLiveGuide")) {
-        $("polaroidLiveGuide").classList.toggle("on", on);
-      }
-      if ($("polaroidLiveLabel")) {
-        $("polaroidLiveLabel").textContent = label;
-      }
-      if ($("btnSendPolaroid")) {
-        $("btnSendPolaroid").classList.toggle("on", on);
-        $("btnSendPolaroid").textContent = on ? "🖼️ Polaroid: Bật" : "🖼️ Polaroid";
+      document.querySelectorAll("#polaroidTools [data-pstyle]").forEach((b) => {
+        b.classList.toggle("on", b.dataset.pstyle === style);
+      });
+      if ($("btnPolaroidTilt")) {
+        $("btnPolaroidTilt").style.display = on ? "inline-flex" : "none";
+        $("btnPolaroidTilt").textContent = state.polaroidTilt < 0 ? "↺ Nghiêng trái" : "↻ Nghiêng phải";
       }
       if ($("polaroidNoteInput")) {
         $("polaroidNoteInput").style.display = on ? "block" : "none";
@@ -3457,14 +3437,77 @@
         if (place && !state.polaroidCustomEdited) {
           state.polaroidNote = getDefaultPolaroidText();
           syncPolaroidUI();
-          if (state.polaroidMode && state.polaroidRawBlob && !state.isVideo && $("sendStage").classList.contains("active")) {
+          if (state.polaroidStyle !== "off" && state.polaroidRawBlob && !state.isVideo && $("sendStage").classList.contains("active")) {
             await applyPolaroidToCurrentPhoto();
           }
         }
       } catch {}
     }
 
-    async function composePolaroidBlob(rawBlob, labelText, size = 1080) {
+    function drawCoverImage(ctx, img, dx, dy, dw, dh) {
+      const sw = img.naturalWidth || dw;
+      const sh = img.naturalHeight || dh;
+      const targetRatio = dw / dh;
+      const srcRatio = sw / sh;
+      let sx = 0, sy = 0, cw = sw, ch = sh;
+      if (srcRatio > targetRatio) {
+        cw = sh * targetRatio;
+        sx = (sw - cw) / 2;
+      } else {
+        ch = sw / targetRatio;
+        sy = (sh - ch) / 2;
+      }
+      ctx.drawImage(img, sx, sy, cw, ch, dx, dy, dw, dh);
+    }
+
+    function drawWashiTape(ctx, cx, cy, w, h, angleRad) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angleRad);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.25)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 4;
+
+      const x0 = -w / 2, y0 = -h / 2;
+      const teeth = 7;
+      const step = h / teeth;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x0 + w, y0);
+      for (let i = 0; i < teeth; i++) {
+        const yy = y0 + (i + 0.5) * step;
+        const jitter = (i % 2 === 0 ? -5 : 4);
+        ctx.lineTo(x0 + w + jitter, yy);
+        ctx.lineTo(x0 + w, y0 + (i + 1) * step);
+      }
+      ctx.lineTo(x0, y0 + h);
+      for (let i = teeth - 1; i >= 0; i--) {
+        const yy = y0 + (i + 0.5) * step;
+        const jitter = (i % 2 === 0 ? 5 : -4);
+        ctx.lineTo(x0 + jitter, yy);
+        ctx.lineTo(x0, y0 + i * step);
+      }
+      ctx.closePath();
+
+      const tapeGrad = ctx.createLinearGradient(x0, y0, x0 + w, y0 + h);
+      tapeGrad.addColorStop(0, "rgba(238, 232, 214, 0.80)");
+      tapeGrad.addColorStop(0.5, "rgba(247, 242, 228, 0.72)");
+      tapeGrad.addColorStop(1, "rgba(229, 221, 200, 0.82)");
+      ctx.fillStyle = tapeGrad;
+      ctx.fill();
+
+      // Subtle paper fiber crease across the tape
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x0 + 14, y0 + h * 0.42);
+      ctx.lineTo(x0 + w - 14, y0 + h * 0.54);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    async function composePolaroidBlob(rawBlob, labelText, style = "dark", tiltDeg = -5, size = 1080) {
       const url = URL.createObjectURL(rawBlob);
       try {
         const img = await new Promise((resolve, reject) => {
@@ -3480,58 +3523,106 @@
         out.width = size; out.height = size;
         const ctx = out.getContext("2d", { willReadFrequently: true });
 
-        // Warm authentic Polaroid paper background
-        ctx.fillStyle = "#F8F7F4";
-        ctx.fillRect(0, 0, size, size);
+        // 1. Cinematic Backdrop
+        if (style === "blur") {
+          // iOS Safari-safe smooth bokeh blur via multi-step downscale + upscale
+          const b1 = document.createElement("canvas");
+          b1.width = 48; b1.height = 48;
+          const b1Ctx = b1.getContext("2d");
+          b1Ctx.imageSmoothingEnabled = true;
+          b1Ctx.imageSmoothingQuality = "high";
+          drawCoverImage(b1Ctx, img, 0, 0, 48, 48);
 
-        // Subtle outer paper border
-        ctx.strokeStyle = "#E6E3DC";
-        ctx.lineWidth = 4;
-        ctx.strokeRect(2, 2, size - 4, size - 4);
+          const b2 = document.createElement("canvas");
+          b2.width = 20; b2.height = 20;
+          const b2Ctx = b2.getContext("2d");
+          b2Ctx.imageSmoothingEnabled = true;
+          b2Ctx.imageSmoothingQuality = "high";
+          b2Ctx.drawImage(b1, 0, 0, 20, 20);
 
-        // Inner photo window (classic Polaroid proportions inside 1:1 square)
-        const padX = Math.round(size * 0.064);
-        const padTop = Math.round(size * 0.064);
-        const padBottom = Math.round(size * 0.175);
-        const photoW = size - padX * 2;
-        const photoH = size - padTop - padBottom;
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(b2, -size * 0.06, -size * 0.06, size * 1.12, size * 1.12);
+          ctx.restore();
 
-        // Center-crop source image cleanly into photoW x photoH
-        const sw = img.naturalWidth || size;
-        const sh = img.naturalHeight || size;
-        const targetRatio = photoW / photoH;
-        const srcRatio = sw / sh;
-        let sx = 0, sy = 0, cw = sw, ch = sh;
-        if (srcRatio > targetRatio) {
-          cw = sh * targetRatio;
-          sx = (sw - cw) / 2;
+          // Dark cinematic moody tint + vignette
+          const vig = ctx.createRadialGradient(size / 2, size / 2, size * 0.15, size / 2, size / 2, size * 0.72);
+          vig.addColorStop(0, "rgba(10, 10, 12, 0.42)");
+          vig.addColorStop(1, "rgba(5, 5, 7, 0.76)");
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, size, size);
         } else {
-          ch = sw / targetRatio;
-          sy = (sh - ch) / 2;
+          // Deep matte obsidian black vignette
+          const bgGrad = ctx.createRadialGradient(size / 2, size / 2, size * 0.1, size / 2, size / 2, size * 0.75);
+          bgGrad.addColorStop(0, "#17171B");
+          bgGrad.addColorStop(1, "#08080A");
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, size, size);
         }
-        ctx.drawImage(img, sx, sy, cw, ch, padX, padTop, photoW, photoH);
 
-        // Delicate recessed edge around photo
-        ctx.strokeStyle = "rgba(0, 0, 0, 0.09)";
+        // 2. Floating Tilted Polaroid Card
+        const cardW = Math.round(size * 0.67);
+        const cardH = Math.round(size * 0.785);
+        const pad = Math.round(cardW * 0.062);
+        const photoW = cardW - pad * 2;
+        const photoH = Math.round(photoW * 0.96);
+        const chinH = cardH - pad - photoH;
+
+        ctx.save();
+        ctx.translate(size / 2, size / 2 + size * 0.015);
+        ctx.rotate((tiltDeg * Math.PI) / 180);
+
+        // Deep 3D drop shadow
+        ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
+        ctx.shadowBlur = 48;
+        ctx.shadowOffsetX = tiltDeg < 0 ? 12 : -12;
+        ctx.shadowOffsetY = 26;
+
+        const paperGrad = ctx.createLinearGradient(-cardW / 2, -cardH / 2, cardW / 2, cardH / 2);
+        paperGrad.addColorStop(0, "#FAF8F3");
+        paperGrad.addColorStop(1, "#EDE9DF");
+        ctx.fillStyle = paperGrad;
+        ctx.fillRect(-cardW / 2, -cardH / 2, cardW, cardH);
+
+        // Reset shadow before drawing inner details
+        ctx.shadowColor = "transparent";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
         ctx.lineWidth = 2;
-        ctx.strokeRect(padX, padTop, photoW, photoH);
+        ctx.strokeRect(-cardW / 2 + 1, -cardH / 2 + 1, cardW - 2, cardH - 2);
 
-        // Handwritten ink text centered on bottom white chin
+        // Photo window
+        const px = -cardW / 2 + pad;
+        const py = -cardH / 2 + pad;
+        drawCoverImage(ctx, img, px, py, photoW, photoH);
+
+        // Subtle recessed inner photo border
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.14)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px, py, photoW, photoH);
+
+        // Handwritten ink caption centered on bottom white chin
         const text = String(labelText || "").trim();
         if (text) {
-          const chinCenterY = padTop + photoH + padBottom * 0.54;
-          let fontSize = Math.round(size * 0.056);
-          ctx.fillStyle = "#1E1E22";
+          const chinCenterY = py + photoH + chinH * 0.52;
+          let fontSize = Math.round(cardW * 0.072);
+          ctx.fillStyle = "#1D1D21";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.font = `700 ${fontSize}px "Caveat", "Bradley Hand", "Segoe Print", cursive`;
-          while (ctx.measureText(text).width > photoW * 0.94 && fontSize > 26) {
-            fontSize -= 3;
+          while (ctx.measureText(text).width > photoW * 0.94 && fontSize > 22) {
+            fontSize -= 2;
             ctx.font = `700 ${fontSize}px "Caveat", "Bradley Hand", "Segoe Print", cursive`;
           }
-          ctx.fillText(text, size / 2, chinCenterY);
+          ctx.fillText(text, 0, chinCenterY);
         }
 
+        // 3. Translucent Washi Tape on top center (style === "blur")
+        if (style === "blur") {
+          drawWashiTape(ctx, 0, -cardH / 2 + 6, Math.round(cardW * 0.34), Math.round(cardW * 0.095), (tiltDeg < 0 ? 2.4 : -2.4) * Math.PI / 180);
+        }
+
+        ctx.restore();
         return new Promise((resolve) => out.toBlob((b) => resolve(b), "image/jpeg", 0.91));
       } finally {
         URL.revokeObjectURL(url);
@@ -3540,12 +3631,12 @@
 
     async function applyPolaroidToCurrentPhoto() {
       if (!state.polaroidRawBlob || state.isVideo) return;
-      if (!state.polaroidMode) {
+      if (state.polaroidStyle === "off") {
         enterSendStage(state.polaroidRawBlob, false, { keepPolaroidRaw: true });
         return;
       }
       const label = (state.polaroidNote || "").trim() || getDefaultPolaroidText();
-      const framed = await composePolaroidBlob(state.polaroidRawBlob, label, 1080);
+      const framed = await composePolaroidBlob(state.polaroidRawBlob, label, state.polaroidStyle, state.polaroidTilt, 1080);
       if (framed) {
         enterSendStage(framed, false, { keepPolaroidRaw: true });
       }
@@ -3593,7 +3684,7 @@
       syncPolaroidUI();
       updateCaptionPillUI();
       updateQuotaBadges();
-      if (!isVideo && !opts.keepPolaroidRaw && state.polaroidMode) {
+      if (!isVideo && !opts.keepPolaroidRaw && state.polaroidStyle !== "off") {
         ensurePolaroidLocationLabel();
         applyPolaroidToCurrentPhoto();
       }
@@ -6682,29 +6773,37 @@
         startCamera();
       });
       $("btnPolaroid")?.addEventListener("click", () => {
-        state.polaroidMode = !state.polaroidMode;
+        const order = ["off", "dark", "blur"];
+        const next = order[(order.indexOf(state.polaroidStyle) + 1) % order.length];
+        state.polaroidStyle = next;
         syncPolaroidUI();
-        if (state.polaroidMode) {
+        if (next !== "off") {
           ensurePolaroidLocationLabel();
-          showToast("🖼️ Đã bật khung Polaroid");
+          showToast(next === "dark" ? "🖼️ Polaroid: Nền đen điện ảnh" : "🎞️ Polaroid: Nền mờ tối + Băng dính");
         } else {
           showToast("Đã tắt khung Polaroid");
         }
       });
-      $("btnSendPolaroid")?.addEventListener("click", async () => {
-        state.polaroidMode = !state.polaroidMode;
+      document.querySelectorAll("#polaroidTools [data-pstyle]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          state.polaroidStyle = btn.dataset.pstyle || "off";
+          syncPolaroidUI();
+          if (state.polaroidStyle !== "off") ensurePolaroidLocationLabel();
+          await applyPolaroidToCurrentPhoto();
+        });
+      });
+      $("btnPolaroidTilt")?.addEventListener("click", async () => {
+        state.polaroidTilt = state.polaroidTilt < 0 ? 5 : -5;
         syncPolaroidUI();
-        if (state.polaroidMode) ensurePolaroidLocationLabel();
-        await applyPolaroidToCurrentPhoto();
+        if (state.polaroidStyle !== "off") await applyPolaroidToCurrentPhoto();
       });
       let polaroidDebounce = null;
       $("polaroidNoteInput")?.addEventListener("input", (e) => {
         state.polaroidCustomEdited = true;
         state.polaroidNote = e.target.value;
-        if ($("polaroidLiveLabel")) $("polaroidLiveLabel").textContent = e.target.value;
         clearTimeout(polaroidDebounce);
         polaroidDebounce = setTimeout(() => {
-          if (state.polaroidMode) applyPolaroidToCurrentPhoto();
+          if (state.polaroidStyle !== "off") applyPolaroidToCurrentPhoto();
         }, 220);
       });
       $("btnCamTimer").addEventListener("click", () => {
