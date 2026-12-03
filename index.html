@@ -143,7 +143,7 @@
       overflow-y: auto;
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
-      padding: 4px 14px calc(86px + var(--safe-bottom));
+      padding: 4px 10px calc(82px + var(--safe-bottom));
       display: flex;
       flex-direction: column;
     }
@@ -164,13 +164,13 @@
       flex: 1;
       gap: 0;
       width: 100%;
-      padding-top: 22px;
+      padding-top: 40px;
     }
     .cam-box {
       position: relative;
-      width: min(90vw, 378px, 46dvh);
-      height: min(90vw, 378px, 46dvh);
-      border-radius: 44px;
+      width: min(96vw, 428px, 51dvh);
+      height: min(96vw, 428px, 51dvh);
+      border-radius: 52px;
       overflow: hidden;
       background: #141311;
       border: 1.5px solid var(--theme-border, rgba(255, 255, 255, 0.18));
@@ -233,11 +233,14 @@
       gap: 6px;
       pointer-events: auto;
     }
-    .cam-corner-icon.flash-on {
+    .cam-corner-icon.flash-on,
+    .cam-corner-icon.on {
       background: rgba(245, 184, 0, 0.94);
       color: #111;
       border-color: transparent;
       box-shadow: 0 0 16px rgba(245, 184, 0, 0.55);
+      font-size: 12px;
+      font-weight: 800;
     }
     .cam-corner-icon.flash-on svg.ico {
       fill: currentColor;
@@ -438,7 +441,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 0 6px;
+      padding: 8px 0 2px;
     }
     .shutter-block .shutter-row {
       margin: auto 0;
@@ -466,8 +469,8 @@
     .side-cam-btn:active { transform: scale(0.86); background: rgba(255, 255, 255, 0.08); }
     .side-cam-btn svg.ico { width: 27px; height: 27px; stroke-width: 1.9; }
     .shutter-btn {
-      width: 82px;
-      height: 82px;
+      width: 86px;
+      height: 86px;
       border-radius: 999px;
       background: transparent;
       border: 4px solid var(--gold);
@@ -538,9 +541,9 @@
     }
     .send-preview-box {
       position: relative;
-      width: min(92vw, 392px, 47dvh);
-      height: min(92vw, 392px, 47dvh);
-      border-radius: 44px;
+      width: min(96vw, 428px, 50dvh);
+      height: min(96vw, 428px, 50dvh);
+      border-radius: 52px;
       overflow: hidden;
       background: #141311;
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -1843,7 +1846,9 @@
                 <button id="btnActiveModeBadge" class="cam-pill-mini on" style="display:none;" title="Chạm để tắt chế độ đang bật"></button>
               </div>
               <div class="cam-top-group">
-                <button id="btnCamTimer" class="cam-pill-mini" title="Hẹn giờ chụp">⏱️</button>
+                <button id="btnCamTimer" class="cam-corner-icon" title="Hẹn giờ chụp" aria-label="Hẹn giờ chụp">
+                  <svg class="ico" viewBox="0 0 24 24"><line x1="10" y1="2" x2="14" y2="2"/><line x1="12" y1="14" x2="15" y2="11"/><circle cx="12" cy="14" r="8"/></svg>
+                </button>
               </div>
             </div>
 
@@ -7053,11 +7058,12 @@
           if (state.polaroidStyle !== "off") applyPolaroidToCurrentPhoto();
         }, 220);
       });
+      const TIMER_SVG_HTML = '<svg class="ico" viewBox="0 0 24 24"><line x1="10" y1="2" x2="14" y2="2"/><line x1="12" y1="14" x2="15" y2="11"/><circle cx="12" cy="14" r="8"/></svg>';
       $("btnCamTimer").addEventListener("click", () => {
         const steps = [0, 3, 5, 10];
         const next = steps[(steps.indexOf(state.camTimerSec) + 1) % steps.length];
         state.camTimerSec = next;
-        $("btnCamTimer").textContent = next ? `⏱️ ${next}s` : "⏱️";
+        $("btnCamTimer").innerHTML = next ? `${next}s` : TIMER_SVG_HTML;
         $("btnCamTimer").classList.toggle("on", next > 0);
       });
       $("btnActiveModeBadge")?.addEventListener("click", () => {
