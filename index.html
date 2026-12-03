@@ -329,6 +329,30 @@
       background: #fff;
       color: #111;
     }
+    .cam-zoom-pill {
+      height: 32px;
+      min-width: 44px;
+      padding: 0 11px;
+      border-radius: 999px;
+      background: rgba(15, 14, 13, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: transform 0.16s var(--spring), color 0.16s ease, border-color 0.16s ease;
+    }
+    .cam-zoom-pill:active { transform: scale(0.9); }
+    .cam-zoom-pill.zoomed {
+      color: var(--gold);
+      border-color: rgba(245, 184, 0, 0.55);
+    }
 
     /* Inline Filter Carousel inside bottom of camera */
     .cam-inline-carousel {
@@ -1867,6 +1891,7 @@
                 <button id="btnToggleCamFilters" class="cam-corner-icon" title="Bộ lọc máy ảnh & gương">
                   <svg class="ico" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                 </button>
+                <button id="btnCamZoom" class="cam-zoom-pill" title="Chuyển mức zoom (hoặc kéo 2 ngón)">1x</button>
                 <button id="btnOpenFxDrawer" class="cam-corner-icon" title="Hiệu ứng & 133 Khung viền">
                   <svg class="ico" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
                 </button>
@@ -2419,6 +2444,12 @@
       boothCapturing: false,
       camTimerSec: 0,
       flashOn: false,
+      camZoom: 1,
+      hwZoomMin: 1,
+      hwZoomMax: 1,
+      hwZoomApplied: 1,
+      ultraWideDeviceId: null,
+      usingUltraWide: false,
       dualCamMode: false,
       dualMainCanvas: null,
       dualPipCanvas: null,
@@ -2736,22 +2767,114 @@
     // =========================================================================
     // FULL-BLEED CAMERA + 29 LIVE FILTERS
     // =========================================================================
-    async function startCamera() {
+    function updateZoomPillUI() {
+      const btn = $("btnCamZoom");
+      if (!btn) return;
+      const z = state.camZoom;
+      const label = Math.abs(z - Math.round(z)) < 0.05 ? `${Math.round(z)}x` : `${z.toFixed(1)}x`;
+      btn.textContent = label;
+      btn.classList.toggle("zoomed", Math.abs(z - 1) >= 0.05);
+    }
+
+    async function detectUltraWideDevice() {
+      if (state.ultraWideDeviceId || !navigator.mediaDevices?.enumerateDevices) return;
+      try {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        const vids = devs.filter((d) => d.kind === "videoinput");
+        const uw = vids.find((d) => /ultra\s*wide|0\.5x/i.test(d.label || ""));
+        if (uw && uw.deviceId) state.ultraWideDeviceId = uw.deviceId;
+      } catch {}
+    }
+
+    async function applyCameraZoom(targetZoom, opts = {}) {
+      const isRear = state.facingMode === "environment";
+      const canHwWide = isRear && state.hwZoomMin < 0.95;
+      const canSwWide = isRear && Boolean(state.ultraWideDeviceId);
+      let z = Math.max(0.5, Math.min(12, Number(targetZoom) || 1));
+
+      if (z < 1) {
+        if (!isRear) {
+          z = 1;
+          if (!opts.silent) showToast("Cam trước không có ống kính 0.5x");
+        } else if (!canHwWide && !canSwWide) {
+          z = 1;
+          if (!opts.silent) showToast("Safari trên máy này chưa mở ống kính 0.5x");
+        }
+      }
+
+      // Switch to/from dedicated Ultra Wide device if needed
+      if (isRear && !canHwWide && canSwWide) {
+        if (z < 1 && !state.usingUltraWide) {
+          state.camZoom = z;
+          state.usingUltraWide = true;
+          updateZoomPillUI();
+          await startCamera({ useUltraWide: true, keepZoom: true });
+          return;
+        }
+        if (z >= 1 && state.usingUltraWide) {
+          state.camZoom = z;
+          state.usingUltraWide = false;
+          updateZoomPillUI();
+          await startCamera({ useUltraWide: false, keepZoom: true });
+          return;
+        }
+      }
+
+      state.camZoom = z;
+      let hwApplied = 1;
+      try {
+        const track = state.stream?.getVideoTracks?.()?.[0];
+        if (track && typeof track.applyConstraints === "function" && (state.hwZoomMax > 1 || state.hwZoomMin < 1)) {
+          const hwTarget = Math.max(state.hwZoomMin, Math.min(state.hwZoomMax, z));
+          await track.applyConstraints({ advanced: [{ zoom: hwTarget }] });
+          hwApplied = hwTarget;
+        }
+      } catch {}
+      state.hwZoomApplied = hwApplied;
+      updateZoomPillUI();
+    }
+
+    async function startCamera(opts = {}) {
       stopCamera();
       $("camNoPerm").style.display = "none";
+      const wantUltraWide = Boolean(opts.useUltraWide && state.facingMode === "environment" && state.ultraWideDeviceId);
+      state.usingUltraWide = wantUltraWide;
+      if (!opts.keepZoom) {
+        state.camZoom = 1;
+        state.hwZoomApplied = 1;
+      }
+      const videoConstraint = wantUltraWide
+        ? { deviceId: { exact: state.ultraWideDeviceId }, width: { ideal: 2160 }, height: { ideal: 2160 } }
+        : { facingMode: state.facingMode, width: { ideal: 2160 }, height: { ideal: 2160 } };
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: state.facingMode,
-            width: { ideal: 1080 },
-            height: { ideal: 1080 }
-          },
-          audio: false
-        });
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraint, audio: false });
+        } catch {
+          const fallbackConstraint = wantUltraWide
+            ? { deviceId: { exact: state.ultraWideDeviceId }, width: { ideal: 1080 }, height: { ideal: 1080 } }
+            : { facingMode: state.facingMode, width: { ideal: 1080 }, height: { ideal: 1080 } };
+          stream = await navigator.mediaDevices.getUserMedia({ video: fallbackConstraint, audio: false });
+        }
         state.stream = stream;
+        const track = stream.getVideoTracks?.()?.[0];
+        const caps = typeof track?.getCapabilities === "function" ? track.getCapabilities() : null;
+        if (caps && caps.zoom) {
+          state.hwZoomMin = Number(caps.zoom.min) || 1;
+          state.hwZoomMax = Number(caps.zoom.max) || 1;
+        } else {
+          state.hwZoomMin = 1;
+          state.hwZoomMax = 1;
+        }
+        detectUltraWideDevice();
         const video = $("camVideo");
         video.srcObject = stream;
         await video.play();
+        if (opts.keepZoom && state.camZoom !== 1 && !wantUltraWide) {
+          await applyCameraZoom(state.camZoom, { silent: true });
+        } else {
+          updateZoomPillUI();
+        }
         hideSplashScreen();
         startCameraLoop();
       } catch {
@@ -2871,7 +2994,10 @@
     function renderFrameToCanvas(video, ctx, size, isCapture = false) {
       const vw = video.videoWidth || size;
       const vh = video.videoHeight || size;
-      const side = Math.min(vw, vh);
+      const baseSide = Math.min(vw, vh);
+      const baseZoom = state.usingUltraWide ? 0.5 : (state.hwZoomApplied || 1);
+      const digitalZoom = Math.max(1, (state.camZoom || 1) / baseZoom);
+      const side = baseSide / digitalZoom;
       const sx = (vw - side) / 2;
       const sy = (vh - side) / 2;
 
@@ -7036,6 +7162,48 @@
         $("btnCamFlash").classList.toggle("flash-on", state.flashOn);
         hapticTap(10);
       });
+      $("btnCamZoom")?.addEventListener("click", () => {
+        const isRear = state.facingMode === "environment";
+        const canWide = isRear && (state.hwZoomMin < 0.95 || Boolean(state.ultraWideDeviceId));
+        const presets = canWide ? [0.5, 1, 2, 6, 12] : [1, 2, 6, 12];
+        const curIdx = presets.findIndex((v) => Math.abs(v - state.camZoom) < 0.15);
+        const nextVal = presets[(curIdx + 1) % presets.length];
+        hapticTap(8);
+        applyCameraZoom(nextVal);
+      });
+      const camBoxEl = document.querySelector(".cam-box");
+      if (camBoxEl) {
+        let pinchStartDist = 0;
+        let pinchStartZoom = 1;
+        camBoxEl.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 2) {
+            pinchStartDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            pinchStartZoom = state.camZoom || 1;
+          }
+        }, { passive: true });
+        camBoxEl.addEventListener("touchmove", (e) => {
+          if (e.touches.length === 2 && pinchStartDist > 10) {
+            e.preventDefault();
+            const dist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            const rawZoom = pinchStartZoom * (dist / pinchStartDist);
+            const isRear = state.facingMode === "environment";
+            const minZ = (isRear && (state.hwZoomMin < 0.95 || Boolean(state.ultraWideDeviceId))) ? 0.5 : 1;
+            const nextZoom = Math.max(minZ, Math.min(12, Math.round(rawZoom * 10) / 10));
+            if (Math.abs(nextZoom - state.camZoom) >= 0.1) {
+              applyCameraZoom(nextZoom, { silent: true });
+            }
+          }
+        }, { passive: false });
+        camBoxEl.addEventListener("touchend", (e) => {
+          if (e.touches.length < 2) pinchStartDist = 0;
+        }, { passive: true });
+      }
       document.querySelectorAll("#polaroidTools [data-pstyle]").forEach((btn) => {
         btn.addEventListener("click", async () => {
           state.polaroidStyle = btn.dataset.pstyle || "off";
