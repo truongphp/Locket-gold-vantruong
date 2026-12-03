@@ -229,8 +229,31 @@
     }
     .cam-top-group {
       display: flex;
+      align-items: center;
       gap: 6px;
       pointer-events: auto;
+    }
+    .cam-corner-icon.flash-on {
+      background: rgba(245, 184, 0, 0.94);
+      color: #111;
+      border-color: transparent;
+      box-shadow: 0 0 16px rgba(245, 184, 0, 0.55);
+    }
+    .cam-corner-icon.flash-on svg.ico {
+      fill: currentColor;
+    }
+    .screen-flash-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #fff9f0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.1s ease-out;
+    }
+    .screen-flash-overlay.active {
+      opacity: 1;
+      transition: opacity 0.04s ease-in;
     }
     .cam-pill-mini {
       height: 30px;
@@ -1761,6 +1784,7 @@
     <div style="font-size:15px;font-weight:800;color:var(--gold);letter-spacing:0.02em;">Locket Gold Studio</div>
   </div>
   <div id="toastBox" class="toast-box"></div>
+  <div id="screenFlashOverlay" class="screen-flash-overlay" aria-hidden="true"></div>
 
   <!-- LOGIN SCREEN -->
   <div id="loginScreen" class="login-screen">
@@ -1812,6 +1836,9 @@
             <!-- Top subtle pills -->
             <div class="cam-top-controls">
               <div class="cam-top-group">
+                <button id="btnCamFlash" class="cam-corner-icon" title="Đèn flash" aria-label="Bật/tắt đèn flash">
+                  <svg class="ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                </button>
                 <button id="btnClearFrame" class="cam-pill-mini" style="display:none;">✕ Bỏ khung</button>
                 <button id="btnActiveModeBadge" class="cam-pill-mini on" style="display:none;" title="Chạm để tắt chế độ đang bật"></button>
               </div>
@@ -2386,6 +2413,7 @@
       boothMode: false,
       boothCapturing: false,
       camTimerSec: 0,
+      flashOn: false,
       dualCamMode: false,
       dualMainCanvas: null,
       dualPipCanvas: null,
@@ -2726,9 +2754,51 @@
       }
     }
 
+    async function setHardwareTorch(on) {
+      try {
+        const track = state.stream?.getVideoTracks?.()?.[0];
+        if (!track || typeof track.applyConstraints !== "function") return false;
+        const caps = typeof track.getCapabilities === "function" ? track.getCapabilities() : null;
+        if (caps && !caps.torch) return false;
+        await track.applyConstraints({ advanced: [{ torch: Boolean(on) }] });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function withCameraFlash(captureFn) {
+      if (!state.flashOn) return await captureFn();
+      const overlay = $("screenFlashOverlay");
+      let usedTorch = false;
+      if (state.facingMode === "environment") {
+        usedTorch = await setHardwareTorch(true);
+      }
+      if (usedTorch) {
+        await new Promise((r) => setTimeout(r, 180));
+      } else if (overlay) {
+        overlay.classList.add("active");
+        await new Promise((r) => setTimeout(r, 240));
+      }
+      try {
+        return await captureFn();
+      } finally {
+        if (usedTorch) {
+          await setHardwareTorch(false);
+        }
+        if (overlay) {
+          setTimeout(() => overlay.classList.remove("active"), 100);
+        }
+      }
+    }
+
     function stopCamera() {
       if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
-      if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
+      if (state.stream) {
+        setHardwareTorch(false).catch(() => {});
+        state.stream.getTracks().forEach((t) => t.stop());
+        state.stream = null;
+      }
     }
 
     function buildWarpLut(filterId, size) {
@@ -3123,7 +3193,7 @@
     async function captureDualCamSequence() {
       const cd = $("camCountdown");
       if (state.camTimerSec > 0) await runCountdownSeconds(state.camTimerSec);
-      const shot1 = captureRawSquareCanvas(1080);
+      const shot1 = await withCameraFlash(() => captureRawSquareCanvas(1080));
       const origFacing = state.facingMode;
 
       cd.style.display = "flex";
@@ -3138,7 +3208,7 @@
         if (!video.videoWidth) throw new Error("Cam 2 không sẵn sàng");
         cd.textContent = "2/2";
         await new Promise((r) => setTimeout(r, 200));
-        const shot2 = captureRawSquareCanvas(1080);
+        const shot2 = await withCameraFlash(() => captureRawSquareCanvas(1080));
         cd.style.display = "none";
 
         state.dualMainCanvas = shot1;
@@ -3172,7 +3242,7 @@
             if (state.camTimerSec > 0) await runCountdownSeconds(state.camTimerSec);
             state.dualMainCanvas = null;
             state.dualPipCanvas = null;
-            const blob = await captureSingleBlob(1080);
+            const blob = await withCameraFlash(() => captureSingleBlob(1080));
             enterSendStage(blob, false);
           }
           if (state.pendingAiStyle) {
@@ -3192,9 +3262,12 @@
       try {
         if (state.boothCaptureStyle === "manual") {
           if (state.camTimerSec > 0) await runCountdownSeconds(state.camTimerSec);
-          const shotCanvas = document.createElement("canvas");
-          shotCanvas.width = 640; shotCanvas.height = 640;
-          renderFrameToCanvas(video, shotCanvas.getContext("2d", { willReadFrequently: true }), 640, true);
+          const shotCanvas = await withCameraFlash(() => {
+            const c = document.createElement("canvas");
+            c.width = 640; c.height = 640;
+            renderFrameToCanvas(video, c.getContext("2d", { willReadFrequently: true }), 640, true);
+            return c;
+          });
           state.manualBoothShots.push(shotCanvas);
           updateBoothModeUI();
           if (state.manualBoothShots.length >= shotCount) {
@@ -3214,9 +3287,12 @@
             await new Promise((r) => setTimeout(r, 1000));
           }
           cd.textContent = `${i + 1}/${shotCount}`;
-          const shotCanvas = document.createElement("canvas");
-          shotCanvas.width = 640; shotCanvas.height = 640;
-          renderFrameToCanvas(video, shotCanvas.getContext("2d", { willReadFrequently: true }), 640, true);
+          const shotCanvas = await withCameraFlash(() => {
+            const c = document.createElement("canvas");
+            c.width = 640; c.height = 640;
+            renderFrameToCanvas(video, c.getContext("2d", { willReadFrequently: true }), 640, true);
+            return c;
+          });
           shots.push(shotCanvas);
           await new Promise((r) => setTimeout(r, 220));
         }
@@ -3357,6 +3433,9 @@
         return;
       }
 
+      if (state.flashOn && state.facingMode === "environment") {
+        setHardwareTorch(true).catch(() => {});
+      }
       const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 650000 });
       state.mediaRecorder = recorder;
       const chunks = [];
@@ -3364,6 +3443,7 @@
       recorder.onstop = () => {
         clearInterval(state.recTimerId);
         state.recTimerId = null;
+        setHardwareTorch(false).catch(() => {});
         if (micStream) micStream.getTracks().forEach((t) => t.stop());
         state.isRecording = false;
         state.mediaRecorder = null;
@@ -3697,8 +3777,14 @@
         $("btnAiWash").style.display = "inline-flex";
         if ($("btnCustomThumb")) $("btnCustomThumb").style.display = "none";
         if ($("aiCompareBadge")) $("aiCompareBadge").style.display = state.originalBeforeAiUrl ? "block" : "none";
-        state.preUploadBlob = blob;
-        state.preUploadPromise = uploadBlobToStorage(blob, false).catch(() => null);
+        const willApplyPolaroid = !opts.keepPolaroidRaw && state.polaroidStyle !== "off";
+        if (willApplyPolaroid) {
+          state.preUploadBlob = null;
+          state.preUploadPromise = null;
+        } else {
+          state.preUploadBlob = blob;
+          state.preUploadPromise = uploadBlobToStorage(blob, false).catch(() => null);
+        }
       }
       if ($("dualCamTools")) {
         $("dualCamTools").style.display = (!isVideo && state.dualMainCanvas && state.dualPipCanvas) ? "flex" : "none";
@@ -4478,7 +4564,7 @@
               : `<div class="grid-tile-fallback"><span>${m.video_url ? "🎬" : "🖼️"}</span></div>`
             }
             ${m.video_url ? `<span class="grid-badge">▶ VIDEO</span>` : ""}
-            ${cap ? `<div class="grid-cap-mini">${cap}</div>` : ""}
+            ${cap ? `<div class="grid-cap-mini">${escapeHtmlSafe(cap)}</div>` : ""}
           </div>`;
         }).join("");
         gridBox.querySelectorAll(".grid-tile").forEach((el) => {
@@ -4853,13 +4939,14 @@
         const align = isMe ? "flex-end" : "flex-start";
         const bg = isMe ? "rgba(245, 184, 0, 0.22)" : "rgba(255, 255, 255, 0.08)";
         const border = isMe ? "rgba(245, 184, 0, 0.42)" : "rgba(255, 255, 255, 0.12)";
-        const senderLabel = isMe ? "Bạn" : (m.senderName || state.friendMap[m.sender]?.name || friendNameFallback);
+        const senderLabel = escapeHtmlSafe(isMe ? "Bạn" : (m.senderName || state.friendMap[m.sender]?.name || friendNameFallback));
         const tLabel = m.createdAt ? formatRelTime(m.createdAt) : "";
+        const safeBody = m.body ? escapeHtmlSafe(m.body) : "";
         return `<div style="display:flex;flex-direction:column;align-items:${align};max-width:100%;">
           <div style="font-size:10px;color:var(--muted);margin:0 4px 3px;">${senderLabel}${tLabel ? ` • ${tLabel}` : ""}</div>
           <div style="max-width:82%;padding:8px 12px;border-radius:16px;background:${bg};border:1px solid ${border};word-break:break-word;">
-            ${m.thumbnailUrl ? `<img src="${m.thumbnailUrl}" alt="img" style="width:140px;max-width:100%;border-radius:10px;display:block;margin-bottom:${m.body ? "6px" : "0"};object-fit:cover;" />` : ""}
-            ${m.body ? `<div style="font-size:13px;line-height:1.4;color:#fff;">${m.body}</div>` : (!m.thumbnailUrl ? `<div style="font-size:12px;color:var(--muted);font-style:italic;">(Khoảnh khắc)</div>` : "")}
+            ${m.thumbnailUrl ? `<img src="${escapeHtmlSafe(m.thumbnailUrl)}" alt="img" style="width:140px;max-width:100%;border-radius:10px;display:block;margin-bottom:${safeBody ? "6px" : "0"};object-fit:cover;" />` : ""}
+            ${safeBody ? `<div style="font-size:13px;line-height:1.4;color:#fff;">${safeBody}</div>` : (!m.thumbnailUrl ? `<div style="font-size:12px;color:var(--muted);font-style:italic;">(Khoảnh khắc)</div>` : "")}
           </div>
         </div>`;
       }).join("");
@@ -4992,7 +5079,7 @@
               <span style="font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${name}</span>
               <span style="font-size:11px;color:var(--muted);flex-shrink:0;">${formatRelTime(lm?.createdAt || c.lastUpdated)}</span>
             </div>
-            <div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${bodyTxt}${seenTag}</div>
+            <div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escapeHtmlSafe(bodyTxt)}${seenTag}</div>
           </div>
           ${c.unreadCount > 0 ? `<span class="chat-unread">${c.unreadCount}</span>` : ""}
         </div>`;
@@ -5595,7 +5682,7 @@
 
     function applyCameraTheme(themeId) {
       const th = CAMERA_THEMES.find((t) => t.id === themeId) || CAMERA_THEMES[0];
-      localStorage.setItem("locket_share_theme", th.id);
+      try { localStorage.setItem("locket_share_theme", th.id); } catch {}
       document.documentElement.style.setProperty("--theme-bg", th.bg);
       document.documentElement.style.setProperty("--theme-tint", th.tint);
       document.documentElement.style.setProperty("--gold", th.gold);
@@ -5622,7 +5709,8 @@
     function renderThemePicker() {
       const grid = $("themePickerGrid");
       if (!grid) return;
-      const cur = localStorage.getItem("locket_share_theme") || "gold";
+      let cur = "gold";
+      try { cur = localStorage.getItem("locket_share_theme") || "gold"; } catch {}
       grid.innerHTML = CAMERA_THEMES.map((t) => `
         <button class="theme-card-btn ${cur === t.id ? "active" : ""}" data-tid="${t.id}">
           <span style="font-size:18px;">${t.icon}</span>
@@ -6938,17 +7026,10 @@
         state.facingMode = state.facingMode === "user" ? "environment" : "user";
         startCamera();
       });
-      $("btnPolaroid")?.addEventListener("click", () => {
-        const order = ["off", "dark", "blur"];
-        const next = order[(order.indexOf(state.polaroidStyle) + 1) % order.length];
-        state.polaroidStyle = next;
-        syncPolaroidUI();
-        if (next !== "off") {
-          ensurePolaroidLocationLabel();
-          showToast(next === "dark" ? "🖼️ Polaroid: Nền đen điện ảnh" : "🎞️ Polaroid: Nền mờ tối + Băng dính");
-        } else {
-          showToast("Đã tắt khung Polaroid");
-        }
+      $("btnCamFlash")?.addEventListener("click", () => {
+        state.flashOn = !state.flashOn;
+        $("btnCamFlash").classList.toggle("flash-on", state.flashOn);
+        hapticTap(10);
       });
       document.querySelectorAll("#polaroidTools [data-pstyle]").forEach((btn) => {
         btn.addEventListener("click", async () => {
@@ -7498,7 +7579,9 @@
 
     window.addEventListener("DOMContentLoaded", () => {
       initPwaManifest();
-      applyCameraTheme(localStorage.getItem("locket_share_theme") || "gold");
+      let savedTheme = "gold";
+      try { savedTheme = localStorage.getItem("locket_share_theme") || "gold"; } catch {}
+      applyCameraTheme(savedTheme);
       bindEvents();
       const saved = loadSession();
       if (saved) {
