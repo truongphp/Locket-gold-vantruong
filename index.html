@@ -10,6 +10,9 @@
   <meta name="format-detection" content="telephone=no" />
   <link rel="apple-touch-icon" href="https://i.ibb.co/sJmwb3WL/IMG-1730.jpg" />
   <title>Locket Gold Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #0c0b0a;
@@ -1720,6 +1723,56 @@
       gap: 6px;
     }
     .ai-cap-gen-btn:disabled { opacity: 0.6; cursor: wait; }
+    .polaroid-live-guide {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      display: none;
+      border-top: 22px solid #F8F7F4;
+      border-left: 22px solid #F8F7F4;
+      border-right: 22px solid #F8F7F4;
+      border-bottom: 62px solid #F8F7F4;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+    .polaroid-live-guide.on { display: block; }
+    .polaroid-live-label {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -52px;
+      text-align: center;
+      font-family: "Caveat", "Bradley Hand", "Segoe Print", cursive;
+      font-size: 22px;
+      font-weight: 700;
+      color: #1E1E22;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 10px;
+    }
+    .polaroid-tools {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 4px 0 6px;
+      padding: 0 6px;
+    }
+    .polaroid-note-input {
+      flex: 1;
+      max-width: 230px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 12px;
+      outline: none;
+    }
+    .polaroid-note-input:focus {
+      border-color: var(--gold);
+    }
   </style>
 </head>
 <body>
@@ -1776,10 +1829,14 @@
             <canvas id="camPreviewCanvas" width="720" height="720"></canvas>
             <img id="camFrameOverlay" alt="frame" />
 
+            <div id="polaroidLiveGuide" class="polaroid-live-guide">
+              <div id="polaroidLiveLabel" class="polaroid-live-label"></div>
+            </div>
+
             <!-- Top subtle pills -->
             <div class="cam-top-controls">
               <div class="cam-top-group">
-                <button id="btnDateStamp" class="cam-pill-mini" title="Dấu ngày máy phim">'26</button>
+                <button id="btnPolaroid" class="cam-pill-mini" title="Khung ảnh Polaroid">🖼️ Polaroid</button>
                 <button id="btnCamTimer" class="cam-pill-mini" title="Hẹn giờ chụp">⏱️ Tắt</button>
                 <button id="btnDualCam" class="cam-pill-mini" title="Chụp 2 cam trước & sau kiểu BeReal">📸 2 Cam</button>
               </div>
@@ -1903,6 +1960,10 @@
           <div id="dualCamTools" class="dual-cam-tools" style="display:none;">
             <button id="btnDualSwap" class="cam-pill-mini">🔄 Đổi ảnh chính/phụ</button>
             <button id="btnDualCorner" class="cam-pill-mini">📐 Đổi góc PiP</button>
+          </div>
+          <div id="polaroidTools" class="polaroid-tools" style="display:none;">
+            <button id="btnSendPolaroid" class="cam-pill-mini">🖼️ Polaroid</button>
+            <input id="polaroidNoteInput" class="polaroid-note-input" type="text" placeholder="Sửa chữ viết tay Polaroid..." style="display:none;" />
           </div>
 
           <!-- Action Row -->
@@ -2348,6 +2409,10 @@
       dualMainCanvas: null,
       dualPipCanvas: null,
       dualPipCorner: 0,
+      polaroidMode: false,
+      polaroidRawBlob: null,
+      polaroidNote: "",
+      polaroidCustomEdited: false,
       boothCaptureStyle: "auto",
       manualBoothShots: [],
       activeFrame: null,
@@ -3350,8 +3415,148 @@
       }
     }
 
-    function enterSendStage(blob, isVideo = false) {
+    function getDefaultPolaroidText() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, "0");
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const yy = String(now.getFullYear()).slice(-2);
+      const dateStr = `${dd}.${mm}.${yy}`;
+      const city = (state.locationName || "").trim();
+      return city ? `${city} • ${dateStr}` : dateStr;
+    }
+
+    function syncPolaroidUI() {
+      const on = Boolean(state.polaroidMode);
+      const label = (state.polaroidNote || "").trim() || getDefaultPolaroidText();
+      if ($("btnPolaroid")) {
+        $("btnPolaroid").classList.toggle("on", on);
+        $("btnPolaroid").textContent = on ? "🖼️ Polaroid: Bật" : "🖼️ Polaroid";
+      }
+      if ($("polaroidLiveGuide")) {
+        $("polaroidLiveGuide").classList.toggle("on", on);
+      }
+      if ($("polaroidLiveLabel")) {
+        $("polaroidLiveLabel").textContent = label;
+      }
+      if ($("btnSendPolaroid")) {
+        $("btnSendPolaroid").classList.toggle("on", on);
+        $("btnSendPolaroid").textContent = on ? "🖼️ Polaroid: Bật" : "🖼️ Polaroid";
+      }
+      if ($("polaroidNoteInput")) {
+        $("polaroidNoteInput").style.display = on ? "block" : "none";
+        if (document.activeElement !== $("polaroidNoteInput")) {
+          $("polaroidNoteInput").value = label;
+        }
+      }
+    }
+
+    async function ensurePolaroidLocationLabel() {
+      if (state.locationName || state.polaroidCustomEdited) return;
+      try {
+        const place = await fetchRealLocation();
+        if (place && !state.polaroidCustomEdited) {
+          state.polaroidNote = getDefaultPolaroidText();
+          syncPolaroidUI();
+          if (state.polaroidMode && state.polaroidRawBlob && !state.isVideo && $("sendStage").classList.contains("active")) {
+            await applyPolaroidToCurrentPhoto();
+          }
+        }
+      } catch {}
+    }
+
+    async function composePolaroidBlob(rawBlob, labelText, size = 1080) {
+      const url = URL.createObjectURL(rawBlob);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = url;
+        });
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready.catch(() => {});
+        }
+        const out = document.createElement("canvas");
+        out.width = size; out.height = size;
+        const ctx = out.getContext("2d", { willReadFrequently: true });
+
+        // Warm authentic Polaroid paper background
+        ctx.fillStyle = "#F8F7F4";
+        ctx.fillRect(0, 0, size, size);
+
+        // Subtle outer paper border
+        ctx.strokeStyle = "#E6E3DC";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, size - 4, size - 4);
+
+        // Inner photo window (classic Polaroid proportions inside 1:1 square)
+        const padX = Math.round(size * 0.064);
+        const padTop = Math.round(size * 0.064);
+        const padBottom = Math.round(size * 0.175);
+        const photoW = size - padX * 2;
+        const photoH = size - padTop - padBottom;
+
+        // Center-crop source image cleanly into photoW x photoH
+        const sw = img.naturalWidth || size;
+        const sh = img.naturalHeight || size;
+        const targetRatio = photoW / photoH;
+        const srcRatio = sw / sh;
+        let sx = 0, sy = 0, cw = sw, ch = sh;
+        if (srcRatio > targetRatio) {
+          cw = sh * targetRatio;
+          sx = (sw - cw) / 2;
+        } else {
+          ch = sw / targetRatio;
+          sy = (sh - ch) / 2;
+        }
+        ctx.drawImage(img, sx, sy, cw, ch, padX, padTop, photoW, photoH);
+
+        // Delicate recessed edge around photo
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.09)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(padX, padTop, photoW, photoH);
+
+        // Handwritten ink text centered on bottom white chin
+        const text = String(labelText || "").trim();
+        if (text) {
+          const chinCenterY = padTop + photoH + padBottom * 0.54;
+          let fontSize = Math.round(size * 0.056);
+          ctx.fillStyle = "#1E1E22";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = `700 ${fontSize}px "Caveat", "Bradley Hand", "Segoe Print", cursive`;
+          while (ctx.measureText(text).width > photoW * 0.94 && fontSize > 26) {
+            fontSize -= 3;
+            ctx.font = `700 ${fontSize}px "Caveat", "Bradley Hand", "Segoe Print", cursive`;
+          }
+          ctx.fillText(text, size / 2, chinCenterY);
+        }
+
+        return new Promise((resolve) => out.toBlob((b) => resolve(b), "image/jpeg", 0.91));
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    async function applyPolaroidToCurrentPhoto() {
+      if (!state.polaroidRawBlob || state.isVideo) return;
+      if (!state.polaroidMode) {
+        enterSendStage(state.polaroidRawBlob, false, { keepPolaroidRaw: true });
+        return;
+      }
+      const label = (state.polaroidNote || "").trim() || getDefaultPolaroidText();
+      const framed = await composePolaroidBlob(state.polaroidRawBlob, label, 1080);
+      if (framed) {
+        enterSendStage(framed, false, { keepPolaroidRaw: true });
+      }
+    }
+
+    function enterSendStage(blob, isVideo = false, opts = {}) {
       if (state.capturedUrl) URL.revokeObjectURL(state.capturedUrl);
+      if (!isVideo && !opts.keepPolaroidRaw) {
+        state.polaroidRawBlob = blob;
+        if (!state.polaroidCustomEdited) state.polaroidNote = getDefaultPolaroidText();
+      }
       state.capturedBlob = blob;
       state.capturedUrl = URL.createObjectURL(blob);
       state.isVideo = isVideo;
@@ -3382,8 +3587,16 @@
       if ($("dualCamTools")) {
         $("dualCamTools").style.display = (!isVideo && state.dualMainCanvas && state.dualPipCanvas) ? "flex" : "none";
       }
+      if ($("polaroidTools")) {
+        $("polaroidTools").style.display = !isVideo ? "flex" : "none";
+      }
+      syncPolaroidUI();
       updateCaptionPillUI();
       updateQuotaBadges();
+      if (!isVideo && !opts.keepPolaroidRaw && state.polaroidMode) {
+        ensurePolaroidLocationLabel();
+        applyPolaroidToCurrentPhoto();
+      }
     }
 
     function exitSendStage() {
@@ -3400,6 +3613,8 @@
       state.dualMainCanvas = null;
       state.dualPipCanvas = null;
       if ($("dualCamTools")) $("dualCamTools").style.display = "none";
+      state.polaroidRawBlob = null;
+      if ($("polaroidTools")) $("polaroidTools").style.display = "none";
       if (state.originalBeforeAiUrl) { URL.revokeObjectURL(state.originalBeforeAiUrl); state.originalBeforeAiUrl = null; }
       state.originalBeforeAiBlob = null;
       if ($("aiCompareBadge")) $("aiCompareBadge").style.display = "none";
@@ -6466,9 +6681,31 @@
         state.facingMode = state.facingMode === "user" ? "environment" : "user";
         startCamera();
       });
-      $("btnDateStamp").addEventListener("click", () => {
-        state.dateStamp = !state.dateStamp;
-        $("btnDateStamp").classList.toggle("on", state.dateStamp);
+      $("btnPolaroid")?.addEventListener("click", () => {
+        state.polaroidMode = !state.polaroidMode;
+        syncPolaroidUI();
+        if (state.polaroidMode) {
+          ensurePolaroidLocationLabel();
+          showToast("🖼️ Đã bật khung Polaroid");
+        } else {
+          showToast("Đã tắt khung Polaroid");
+        }
+      });
+      $("btnSendPolaroid")?.addEventListener("click", async () => {
+        state.polaroidMode = !state.polaroidMode;
+        syncPolaroidUI();
+        if (state.polaroidMode) ensurePolaroidLocationLabel();
+        await applyPolaroidToCurrentPhoto();
+      });
+      let polaroidDebounce = null;
+      $("polaroidNoteInput")?.addEventListener("input", (e) => {
+        state.polaroidCustomEdited = true;
+        state.polaroidNote = e.target.value;
+        if ($("polaroidLiveLabel")) $("polaroidLiveLabel").textContent = e.target.value;
+        clearTimeout(polaroidDebounce);
+        polaroidDebounce = setTimeout(() => {
+          if (state.polaroidMode) applyPolaroidToCurrentPhoto();
+        }, 220);
       });
       $("btnCamTimer").addEventListener("click", () => {
         const steps = [0, 3, 5, 10];
