@@ -2568,6 +2568,7 @@
 
     const state = {
       session: null,
+      rememberSession: false,
       friends: [],
       friendMap: {},
       selectedRecipient: "all",
@@ -2712,9 +2713,14 @@
     // =========================================================================
     // AUTH & WORKER API
     // =========================================================================
-    function saveSession(sess) {
+    const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+    function saveSession(sess, persist = state.rememberSession) {
       state.session = sess;
-      try { localStorage.setItem("locket_share_session_v1", JSON.stringify(sess)); } catch {}
+      if (!persist) return;
+      try {
+        localStorage.setItem("locket_share_session_v1", JSON.stringify({ ...sess, savedAt: sess.savedAt || Date.now() }));
+      } catch {}
     }
 
     function loadSession() {
@@ -2722,7 +2728,14 @@
         const raw = localStorage.getItem("locket_share_session_v1");
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.refreshToken && parsed.uid) return parsed;
+        if (parsed && parsed.refreshToken && parsed.uid) {
+          if (parsed.savedAt && Date.now() - parsed.savedAt > SESSION_TTL_MS) {
+            localStorage.removeItem("locket_share_session_v1");
+            return null;
+          }
+          state.rememberSession = true;
+          return parsed;
+        }
       } catch {}
       return null;
     }
@@ -2746,7 +2759,7 @@
           state.session.idToken = data.id_token;
           state.session.refreshToken = data.refresh_token || state.session.refreshToken;
           state.session.expiresAt = Date.now() + (parseInt(data.expires_in || "3600", 10) * 1000);
-          saveSession(state.session);
+          saveSession(state.session, state.rememberSession);
           return state.session.idToken;
         } finally {
           _refreshTokenLock = null;
@@ -2798,8 +2811,12 @@
         expiresAt: Date.now() + (parseInt(data.expiresIn || "3600", 10) * 1000),
         displayName: data.displayName || email.split("@")[0]
       };
-      if ($("rememberCheck").checked) saveSession(sess);
-      else state.session = sess;
+      state.rememberSession = Boolean($("rememberCheck")?.checked);
+      if (state.rememberSession) saveSession(sess, true);
+      else {
+        state.session = sess;
+        try { localStorage.removeItem("locket_share_session_v1"); } catch {}
+      }
       return sess;
     }
 
@@ -3114,6 +3131,101 @@
       state.warpMapY = my;
     }
 
+    let _ctxFilterSupported = null;
+    function supportsCanvasCtxFilter() {
+      if (_ctxFilterSupported !== null) return _ctxFilterSupported;
+      try {
+        const c = document.createElement("canvas");
+        c.width = 2; c.height = 2;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        if (!ctx || typeof ctx.filter !== "string") { _ctxFilterSupported = false; return false; }
+        ctx.filter = "invert(1)";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, 2, 2);
+        const px = ctx.getImageData(0, 0, 1, 1).data;
+        _ctxFilterSupported = px[0] < 128;
+      } catch {
+        _ctxFilterSupported = false;
+      }
+      return _ctxFilterSupported;
+    }
+
+    const PIXEL_FILTER_PARAMS = {
+      digicam: { b: 1.03, c: 1.16, s: 1.18, sep: 0, g: 0, h: 0 },
+      point_shoot: { b: 1.08, c: 1.12, s: 1.24, sep: 0, g: 0, h: 0 },
+      noir: { b: 0.96, c: 1.35, s: 1, sep: 0, g: 1, h: 0 },
+      vhs: { b: 1, c: 1.14, s: 1.28, sep: 0.18, g: 0, h: 0 },
+      disposable: { b: 1, c: 1.18, s: 1.12, sep: 0.24, g: 0, h: -6 },
+      golden_hour: { b: 1.05, c: 1.08, s: 1.35, sep: 0.32, g: 0, h: 0 },
+      atlas_35mm: { b: 1, c: 1.22, s: 0.92, sep: 0.2, g: 0, h: 0 },
+      home_movie: { b: 0.98, c: 1.06, s: 1.15, sep: 0.36, g: 0, h: 0 },
+      daydream: { b: 1.1, c: 0.94, s: 1.18, sep: 0, g: 0, h: 0 },
+      bubblegum: { b: 1.05, c: 1.05, s: 1.28, sep: 0, g: 0, h: -14 },
+      laptop: { b: 0.96, c: 1.15, s: 0.75, sep: 0, g: 0, h: 155 },
+      beauty_iphone: { b: 1.07, c: 1.02, s: 1.08, sep: 0, g: 0, h: 0 },
+      beauty_korea: { b: 1.12, c: 0.95, s: 1.06, sep: 0, g: 0, h: -3 },
+      beauty_milk: { b: 1.15, c: 0.93, s: 0.94, sep: 0, g: 0, h: 0 },
+      beauty_warm: { b: 1.08, c: 1.03, s: 1.12, sep: 0.1, g: 0, h: 0 },
+      beauty_peach: { b: 1.09, c: 0.97, s: 1.16, sep: 0, g: 0, h: -6 },
+      beauty_coconut: { b: 1.1, c: 0.92, s: 0.96, sep: 0.08, g: 0, h: 0 },
+      beauty_snow: { b: 1.14, c: 1.04, s: 0.9, sep: 0, g: 0, h: 5 },
+      beauty_honey: { b: 1.04, c: 1.08, s: 1.15, sep: 0.18, g: 0, h: 0 },
+      beauty_pastel: { b: 1.11, c: 0.91, s: 1.05, sep: 0, g: 0, h: 0 },
+      beauty_sunset: { b: 1.05, c: 1.06, s: 1.25, sep: 0.22, g: 0, h: -8 },
+      beauty_nightflash: { b: 1.24, c: 1.08, s: 1.04, sep: 0, g: 0, h: 0 },
+      beauty_hd: { b: 1.05, c: 1.12, s: 1.1, sep: 0, g: 0, h: 0 }
+    };
+
+    function applyPixelColorFilter(ctx, size, filterId) {
+      const p = PIXEL_FILTER_PARAMS[filterId];
+      if (!p) return;
+      const imgData = ctx.getImageData(0, 0, size, size);
+      const d = imgData.data;
+      const b = p.b, c = p.c, s = p.s, sep = p.sep, g = p.g;
+      const rad = (p.h || 0) * Math.PI / 180;
+      const cosA = Math.cos(rad), sinA = Math.sin(rad);
+      const hasHue = Boolean(p.h);
+      for (let i = 0; i < d.length; i += 4) {
+        let r = d[i], gr = d[i + 1], bl = d[i + 2];
+        if (b !== 1) { r *= b; gr *= b; bl *= b; }
+        if (c !== 1) {
+          r = (r - 128) * c + 128;
+          gr = (gr - 128) * c + 128;
+          bl = (bl - 128) * c + 128;
+        }
+        if (g > 0) {
+          const lum = 0.2126 * r + 0.7152 * gr + 0.0722 * bl;
+          r = r * (1 - g) + lum * g;
+          gr = gr * (1 - g) + lum * g;
+          bl = bl * (1 - g) + lum * g;
+        }
+        if (s !== 1) {
+          const lum = 0.2126 * r + 0.7152 * gr + 0.0722 * bl;
+          r = lum + (r - lum) * s;
+          gr = lum + (gr - lum) * s;
+          bl = lum + (bl - lum) * s;
+        }
+        if (sep > 0) {
+          const sr = r * 0.393 + gr * 0.769 + bl * 0.189;
+          const sg = r * 0.349 + gr * 0.686 + bl * 0.168;
+          const sb = r * 0.272 + gr * 0.534 + bl * 0.131;
+          r = r * (1 - sep) + sr * sep;
+          gr = gr * (1 - sep) + sg * sep;
+          bl = bl * (1 - sep) + sb * sep;
+        }
+        if (hasHue) {
+          const nr = r * (0.213 + cosA * 0.787 - sinA * 0.213) + gr * (0.715 - cosA * 0.715 - sinA * 0.715) + bl * (0.072 - cosA * 0.072 + sinA * 0.928);
+          const ng = r * (0.213 - cosA * 0.213 + sinA * 0.143) + gr * (0.715 + cosA * 0.285 + sinA * 0.140) + bl * (0.072 - cosA * 0.072 - sinA * 0.283);
+          const nb = r * (0.213 - cosA * 0.213 - sinA * 0.787) + gr * (0.715 - cosA * 0.715 + sinA * 0.715) + bl * (0.072 + cosA * 0.928 + sinA * 0.072);
+          r = nr; gr = ng; bl = nb;
+        }
+        d[i] = r < 0 ? 0 : (r > 255 ? 255 : r);
+        d[i + 1] = gr < 0 ? 0 : (gr > 255 ? 255 : gr);
+        d[i + 2] = bl < 0 ? 0 : (bl > 255 ? 255 : bl);
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
     function getCanvasCssFilter(filterId) {
       switch (filterId) {
         case "digicam": return "contrast(1.16) saturate(1.18) brightness(1.03)";
@@ -3153,9 +3265,12 @@
       const sx = (vw - side) / 2;
       const sy = (vh - side) / 2;
 
+      const canCtxFilter = supportsCanvasCtxFilter();
       ctx.save();
       ctx.clearRect(0, 0, size, size);
-      ctx.filter = getCanvasCssFilter(state.activeFilter);
+      if (canCtxFilter) {
+        ctx.filter = getCanvasCssFilter(state.activeFilter);
+      }
 
       if (state.facingMode === "user") {
         ctx.translate(size, 0);
@@ -3174,6 +3289,10 @@
         ctx.drawImage(video, sx, sy, side, side, 0, 0, size, size);
       }
       ctx.restore();
+
+      if (!canCtxFilter && isCapture && state.activeFilter !== "none") {
+        applyPixelColorFilter(ctx, size, state.activeFilter);
+      }
 
       if (state.activeFilter === "mirror_twin") {
         const half = Math.floor(size / 2);
@@ -4613,7 +4732,15 @@
           state.originalBeforeAiBlob = state.capturedBlob;
           state.originalBeforeAiUrl = URL.createObjectURL(state.capturedBlob);
         }
-        consumeAiQuota();
+        if (typeof json.quotaRemaining === "number" && !state.isAdmin) {
+          try {
+            const usedServer = Math.max(0, DAILY_AI_LIMIT - json.quotaRemaining);
+            localStorage.setItem(getAiUsageKey(), String(usedServer));
+          } catch {}
+          updateQuotaBadges();
+        } else {
+          consumeAiQuota();
+        }
         enterSendStage(normBlob, false);
         showToast("Rửa ảnh AI xong!");
       } catch (err) {
@@ -4671,7 +4798,7 @@
         $("historyBadgeCount").textContent = String(state.gridMoments.length);
         renderGrid();
       } catch (err) {
-        $("gridContainer").innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--danger);padding:20px;">${err.message}</div>`;
+        $("gridContainer").innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--danger);padding:20px;">${escapeHtmlSafe(formatErr(err))}</div>`;
       }
     }
 
@@ -4790,8 +4917,8 @@
           const avt = safeAvt ? `<img src="${safeAvt}" alt="${name}" />` : `<span>${escapeHtmlSafe(rawName.slice(0, 1).toUpperCase())}</span>`;
           const sec = m?.date?._seconds || 0;
           const timeLbl = sec ? formatRelTime(sec) : "";
-          const thumb = replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || "");
-          const vid = replaceFirebaseWithCDN(m.video_url || "");
+          const thumb = safeImgUrl(replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || ""));
+          const vid = safeImgUrl(replaceFirebaseWithCDN(m.video_url || ""));
           const cap = (m.overlays || []).find((o) => o?.data?.text)?.data?.text || m.caption || "";
           return `<div class="feed-card" data-fidx="${idx}">
             <div class="feed-author-bar">
@@ -4904,7 +5031,7 @@
       } else {
         if (feedVideoObserver) { feedVideoObserver.disconnect(); feedVideoObserver = null; }
         gridBox.innerHTML = list.map((m, idx) => {
-          const thumb = replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || "");
+          const thumb = safeImgUrl(replaceFirebaseWithCDN(m.thumbnail_url || m.image_url || ""));
           const cap = (m.overlays || []).find((o) => o?.data?.text)?.data?.text || m.caption || "";
           return `<div class="grid-tile" data-idx="${idx}">
             ${thumb
@@ -5038,8 +5165,9 @@
           const chips = views.slice(0, 18).map((v) => {
             const f = state.friendMap[v.user];
             const nm = escapeHtmlSafe(f?.name || (v.user || "").slice(0, 6));
-            const av = f?.avatar
-              ? `<img src="${f.avatar}" alt="${nm}" style="width:20px;height:20px;border-radius:999px;object-fit:cover;" />`
+            const safeAv = safeImgUrl(f?.avatar);
+            const av = safeAv
+              ? `<img src="${safeAv}" alt="${nm}" style="width:20px;height:20px;border-radius:999px;object-fit:cover;" />`
               : `<span style="width:20px;height:20px;border-radius:999px;background:rgba(245,184,0,0.2);color:var(--gold);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;">${nm.slice(0, 1).toUpperCase()}</span>`;
             return `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);font-size:11.5px;color:#fff;white-space:nowrap;">${av}<span>${nm}</span></span>`;
           }).join("");
@@ -5214,7 +5342,7 @@
         }
         renderCalendarMonth();
       } catch (err) {
-        $("calDaysGrid").innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--danger);padding:20px;">${err.message}</div>`;
+        $("calDaysGrid").innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--danger);padding:20px;">${escapeHtmlSafe(formatErr(err))}</div>`;
       }
     }
 
@@ -5495,7 +5623,7 @@
         state.chatList = (json.documents || []).map((d) => normalizeConversationDoc(d, state.session.uid)).filter(Boolean);
         renderChatInbox();
       } catch (err) {
-        box.innerHTML = `<div style="text-align:center;color:var(--danger);padding:20px;">${err.message}</div>`;
+        box.innerHTML = `<div style="text-align:center;color:var(--danger);padding:20px;">${escapeHtmlSafe(formatErr(err))}</div>`;
       }
     }
 
@@ -5576,10 +5704,10 @@
         box.style.display = "flex";
         box.innerHTML = tracks.map((t, idx) => `
           <div class="music-track-row" data-tidx="${idx}">
-            <img src="${t.image_url || ""}" alt="cv" style="width:38px;height:38px;border-radius:8px;object-fit:cover;background:#222;" />
+            <img src="${safeImgUrl(t.image_url)}" alt="cv" style="width:38px;height:38px;border-radius:8px;object-fit:cover;background:#222;" />
             <div style="flex:1;min-width:0;">
-              <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.song_title}</div>
-              <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t.artist}</div>
+              <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtmlSafe(t.song_title)}</div>
+              <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtmlSafe(t.artist)}</div>
             </div>
           </div>`).join("");
         box.querySelectorAll(".music-track-row").forEach((row) => {
@@ -5615,6 +5743,10 @@
         lbl.style.display = "block";
       } else {
         lbl.style.display = "none";
+      }
+      const prevCanvas = $("camPreviewCanvas");
+      if (prevCanvas) {
+        prevCanvas.style.filter = supportsCanvasCtxFilter() ? "none" : getCanvasCssFilter(fid);
       }
       renderInlineCamCarousel();
     }
@@ -8092,7 +8224,43 @@
       });
       $("btnLogout").addEventListener("click", () => {
         try { localStorage.removeItem("locket_share_session_v1"); } catch {}
-        state.session = null; stopCamera();
+        stopCamera();
+        exitSendStage();
+        state.session = null;
+        state.rememberSession = false;
+        state.isAdmin = false;
+        state.adminPin = "";
+        state.friends = [];
+        state.friendMap = {};
+        state.gridMoments = [];
+        state.gridPageToken = null;
+        state.calMoments = [];
+        state.calTotal = 0;
+        state.calStreak = 0;
+        state.chatList = [];
+        state.groupList = [];
+        state.activeChat = null;
+        state.activeChatMessages = [];
+        state.historyFilter = "all";
+        state.clientDataSynced = false;
+        if ($("adminPinInput")) $("adminPinInput").value = "";
+        if ($("adminStatusLabel")) {
+          $("adminStatusLabel").textContent = "Bản chia sẻ mặc định giới hạn 2 lượt Rửa ảnh AI / ngày.";
+          $("adminStatusLabel").style.color = "var(--muted)";
+        }
+        if ($("gridContainer")) $("gridContainer").innerHTML = "";
+        if ($("feedContainer")) $("feedContainer").innerHTML = "";
+        if ($("chatListContainer")) $("chatListContainer").innerHTML = "";
+        if ($("calDaysGrid")) $("calDaysGrid").innerHTML = "";
+        if ($("friendsStrip")) $("friendsStrip").innerHTML = "";
+        if ($("historyFilterLabel")) $("historyFilterLabel").textContent = "👥 Mọi người";
+        if ($("friendCountLabel")) $("friendCountLabel").textContent = "0";
+        if ($("profFriendCount")) $("profFriendCount").textContent = "0";
+        if ($("profAvatarBig")) $("profAvatarBig").textContent = "💛";
+        if ($("btnTopAvatar")) $("btnTopAvatar").innerHTML = `<svg class="ico" style="width:18px;height:18px;fill:currentColor;" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+        $("chatReplySheet")?.classList.remove("open");
+        switchTab("cam");
+        updateQuotaBadges();
         $("loginScreen").classList.add("active");
       });
 
