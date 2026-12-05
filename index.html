@@ -2902,8 +2902,8 @@
         } catch {}
         if (!fetched) {
           fetched = [];
-          for (let i = 0; i < uids.length; i += 10) {
-            const chunk = uids.slice(i, i + 10);
+          for (let i = 0; i < uids.length; i += 15) {
+            const chunk = uids.slice(i, i + 15);
             const batch = await Promise.all(chunk.map(async (fuid) => {
               try {
                 const r = await callRpc("fetchUserV2", { user_uid: fuid });
@@ -3049,17 +3049,18 @@
         state.camZoom = 1;
         state.hwZoomApplied = 1;
       }
+      cancelCameraSleep();
       const videoConstraint = wantUltraWide
-        ? { deviceId: { exact: state.ultraWideDeviceId }, width: { ideal: 2160 }, height: { ideal: 2160 } }
-        : { facingMode: state.facingMode, width: { ideal: 2160 }, height: { ideal: 2160 } };
+        ? { deviceId: { exact: state.ultraWideDeviceId }, width: { ideal: 1080 }, height: { ideal: 1080 } }
+        : { facingMode: state.facingMode, width: { ideal: 1080 }, height: { ideal: 1080 } };
       try {
         let stream;
         try {
           stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraint, audio: false });
         } catch {
           const fallbackConstraint = wantUltraWide
-            ? { deviceId: { exact: state.ultraWideDeviceId }, width: { ideal: 1080 }, height: { ideal: 1080 } }
-            : { facingMode: state.facingMode, width: { ideal: 1080 }, height: { ideal: 1080 } };
+            ? { deviceId: { exact: state.ultraWideDeviceId }, width: { ideal: 720 }, height: { ideal: 720 } }
+            : { facingMode: state.facingMode, width: { ideal: 720 }, height: { ideal: 720 } };
           stream = await navigator.mediaDevices.getUserMedia({ video: fallbackConstraint, audio: false });
         }
         if (mySeq !== _camStartSeq) {
@@ -3135,7 +3136,34 @@
       }
     }
 
+    let _camSleepTimer = null;
+    function cancelCameraSleep() {
+      if (_camSleepTimer) { clearTimeout(_camSleepTimer); _camSleepTimer = null; }
+    }
+    function pauseCameraLoop() {
+      if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+    }
+    function scheduleCameraSleep(delayMs = 15000) {
+      pauseCameraLoop();
+      cancelCameraSleep();
+      _camSleepTimer = setTimeout(() => {
+        _camSleepTimer = null;
+        if (!$("panelCam").classList.contains("active") || $("sendStage").classList.contains("active")) {
+          stopCamera();
+        }
+      }, delayMs);
+    }
+    function resumeOrStartCamera(forceRestart = false) {
+      cancelCameraSleep();
+      const track = state.stream?.getVideoTracks?.()?.[0];
+      if (!forceRestart && track && track.readyState === "live") {
+        if (!state.rafId) startCameraLoop();
+      } else {
+        startCamera();
+      }
+    }
     function stopCamera() {
+      cancelCameraSleep();
       _camStartSeq++;
       if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
       if (state.stream) {
@@ -3431,9 +3459,10 @@
     }
 
     function startCameraLoop() {
+      if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
       const video = $("camVideo");
       const canvas = $("camPreviewCanvas");
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const ctx = canvas.getContext("2d");
       const drawSize = canvas.width;
       const tick = () => {
         if (video.readyState >= 2 && $("panelCam").classList.contains("active") && !$("sendStage").classList.contains("active")) {
@@ -3691,6 +3720,7 @@
         state.dualPipCanvas = shot2;
         state.dualPipCorner = 0;
         state.facingMode = origFacing;
+        state._dualCamNeedsReset = true;
         const blob = await composeDualCamBlob(shot1, shot2, 0, 1080);
         enterSendStage(blob, false);
       } catch (err) {
@@ -3784,14 +3814,14 @@
     // =========================================================================
     // IN-BROWSER AUTOMATIC VIDEO COMPRESSION (< 5.5 MB SQUARE MP4)
     // =========================================================================
-    async function compressVideoInBrowser(file) {
+    async function compressVideoInBrowser(file, preAudioCtx = null) {
       if (typeof MediaRecorder === "undefined") {
         throw new Error("Trình duyệt không hỗ trợ nén video trực tiếp.");
       }
       const mimeCandidates = [
         "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-        "video/mp4;codecs=avc1",
         "video/mp4",
+        "video/mp4;codecs=avc1",
         "video/webm;codecs=vp8,opus",
         "video/webm"
       ];
@@ -3807,101 +3837,116 @@
       const vid = document.createElement("video");
       vid.src = srcUrl;
       vid.playsInline = true;
-      vid.muted = true;
-      await new Promise((res, rej) => {
-        vid.onloadedmetadata = res;
-        vid.onerror = () => rej(new Error("Không đọc được file video."));
-      });
+      vid.setAttribute("playsinline", "");
+      vid.setAttribute("webkit-playsinline", "");
+      vid.preload = "auto";
+      vid.muted = false;
+      vid.style.cssText = "position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none;left:-9999px;top:0;";
+      document.body.appendChild(vid);
 
-      const maxDur = Math.min(vid.duration || 10, 60);
-      const targetBitsPerSec = Math.max(480000, Math.min(3200000, Math.floor((4.6 * 8 * 1024 * 1024) / Math.max(maxDur, 2))));
-      const size = 720;
-      const canvas = document.createElement("canvas");
-      canvas.width = size; canvas.height = size;
-      const ctx = canvas.getContext("2d");
-
-      const stream = canvas.captureStream(30);
-      let audioCtx = null;
-      let audioRouted = false;
+      let wakeLock = null;
+      let audioCtx = preAudioCtx;
       try {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const srcNode = audioCtx.createMediaElementSource(vid);
-        const dest = audioCtx.createMediaStreamDestination();
-        srcNode.connect(dest);
-        dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-        audioRouted = true;
-      } catch {}
-
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: targetBitsPerSec });
-      const chunks = [];
-      recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-
-      const donePromise = new Promise((resolve) => {
-        recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType.split(";")[0] }));
-      });
-
-      vid.currentTime = 0;
-      vid.muted = !audioRouted;
-      if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
-      recorder.start(250);
-      await vid.play().catch(async () => { vid.muted = true; await vid.play(); });
-
-      const vw = vid.videoWidth || 720;
-      const vh = vid.videoHeight || 720;
-      const side = Math.min(vw, vh);
-      const sx = (vw - side) / 2;
-      const sy = (vh - side) / 2;
-
-      let aborted = false;
-      let abortReason = "";
-      let compRafId = null;
-      const cleanupAndStop = (isAbort = false, reason = "") => {
-        if (compRafId) { cancelAnimationFrame(compRafId); compRafId = null; }
-        vid.pause();
-        if (isAbort) { aborted = true; abortReason = reason; }
-        if (recorder.state !== "inactive") {
-          try { recorder.stop(); } catch {}
-        }
-      };
-
-      const onVisAbort = () => {
-        if (document.hidden) cleanupAndStop(true, "Đã hủy nén video vì bạn chuyển khỏi màn hình.");
-      };
-      document.addEventListener("visibilitychange", onVisAbort);
-      const hardTimeout = setTimeout(() => {
-        cleanupAndStop(true, "Nén video quá thời gian, hãy chọn đoạn ngắn hơn nhé!");
-      }, Math.max(45000, Math.round((maxDur + 15) * 1000)));
-
-      try {
-        await new Promise((resolve) => {
-          const drawStep = () => {
-            if (aborted) { resolve(); return; }
-            const pct = Math.min(99, Math.round((vid.currentTime / maxDur) * 100));
-            procTxt.textContent = `ĐANG NÉN VIDEO ${pct}%...`;
-            ctx.drawImage(vid, sx, sy, side, side, 0, 0, size, size);
-            if (vid.ended || vid.currentTime >= maxDur) {
-              cleanupAndStop(false);
-              resolve();
-              return;
-            }
-            compRafId = requestAnimationFrame(drawStep);
-          };
-          compRafId = requestAnimationFrame(drawStep);
+        try { wakeLock = await navigator.wakeLock?.request?.("screen"); } catch {}
+        await new Promise((res, rej) => {
+          vid.onloadedmetadata = res;
+          vid.onerror = () => rej(new Error("Không đọc được file video."));
         });
-      } finally {
-        clearTimeout(hardTimeout);
-        document.removeEventListener("visibilitychange", onVisAbort);
-      }
 
-      const outBlob = await donePromise;
-      if (audioCtx) audioCtx.close().catch(() => {});
-      URL.revokeObjectURL(srcUrl);
-      proc.classList.remove("show");
-      if (aborted) throw new Error(abortReason || "Đã hủy nén video.");
-      if (mimeType.includes("webm")) {
-        showToast("Lưu ý: Máy này nén định dạng WebM, iPhone có thể không phát được.", 3600);
+        const maxDur = Math.min(vid.duration || 10, 90);
+        const size = maxDur > 45 ? 480 : (maxDur > 20 ? 540 : 640);
+        const fps = maxDur > 30 ? 24 : 30;
+        const targetBitsPerSec = Math.max(260000, Math.min(2800000, Math.floor((3.8 * 8 * 1024 * 1024) / Math.max(maxDur, 2))));
+        const canvas = document.createElement("canvas");
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        const stream = canvas.captureStream(fps);
+        let audioRouted = false;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            if (!audioCtx || audioCtx.state === "closed") audioCtx = new AC();
+            if (audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
+            const srcNode = audioCtx.createMediaElementSource(vid);
+            const dest = audioCtx.createMediaStreamDestination();
+            srcNode.connect(dest);
+            dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+            audioRouted = true;
+          }
+        } catch {}
+
+        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: targetBitsPerSec, audioBitsPerSecond: 96000 });
+        const chunks = [];
+        recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+
+        const donePromise = new Promise((resolve) => {
+          recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType.split(";")[0] }));
+        });
+
+        vid.currentTime = 0;
+        vid.muted = !audioRouted;
+        if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
+        recorder.start(250);
+        await vid.play().catch(async () => { vid.muted = true; await vid.play(); });
+
+        const vw = vid.videoWidth || 720;
+        const vh = vid.videoHeight || 720;
+        const side = Math.min(vw, vh);
+        const sx = (vw - side) / 2;
+        const sy = (vh - side) / 2;
+
+        let aborted = false;
+        let abortReason = "";
+        let compRafId = null;
+        const cleanupAndStop = (isAbort = false, reason = "") => {
+          if (compRafId) { cancelAnimationFrame(compRafId); compRafId = null; }
+          vid.pause();
+          if (isAbort) { aborted = true; abortReason = reason; }
+          if (recorder.state !== "inactive") {
+            try { recorder.stop(); } catch {}
+          }
+        };
+
+        const hardTimeout = setTimeout(() => {
+          cleanupAndStop(true, "Nén video quá thời gian, hãy thử lại nhé!");
+        }, Math.max(120000, Math.round((maxDur + 30) * 1000)));
+
+        try {
+          await new Promise((resolve) => {
+            const drawStep = () => {
+              if (aborted) { resolve(); return; }
+              const pct = Math.min(99, Math.round((vid.currentTime / maxDur) * 100));
+              procTxt.textContent = `ĐANG NÉN VIDEO ${pct}%...`;
+              ctx.drawImage(vid, sx, sy, side, side, 0, 0, size, size);
+              if (vid.ended || vid.currentTime >= maxDur) {
+                cleanupAndStop(false);
+                resolve();
+                return;
+              }
+              compRafId = requestAnimationFrame(drawStep);
+            };
+            compRafId = requestAnimationFrame(drawStep);
+          });
+        } finally {
+          clearTimeout(hardTimeout);
+        }
+
+        const outBlob = await donePromise;
+        if (aborted) throw new Error(abortReason || "Đã hủy nén video.");
+        if (mimeType.includes("webm")) {
+          showToast("Lưu ý: Máy này nén định dạng WebM, iPhone có thể không phát được.", 3600);
+        }
+        return outBlob;
+      } finally {
+        if (wakeLock) wakeLock.release().catch(() => {});
+        if (audioCtx) audioCtx.close().catch(() => {});
+        vid.pause();
+        vid.removeAttribute("src");
+        vid.remove();
+        URL.revokeObjectURL(srcUrl);
+        proc.classList.remove("show");
       }
-      return outBlob;
     }
 
     async function startHoldVideoRecording() {
@@ -3911,8 +3956,8 @@
       if (!video.videoWidth || state.isRecording) return;
       const mimeCandidates = [
         "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-        "video/mp4;codecs=avc1",
         "video/mp4",
+        "video/mp4;codecs=avc1",
         "video/webm;codecs=vp8,opus",
         "video/webm"
       ];
@@ -4265,7 +4310,7 @@
     }
 
     function enterSendStage(blob, isVideo = false, opts = {}) {
-      stopCamera();
+      scheduleCameraSleep(15000);
       if (state.capturedUrl) URL.revokeObjectURL(state.capturedUrl);
       if (!isVideo && !opts.keepPolaroidRaw) {
         state.polaroidSessionId = (state.polaroidSessionId || 0) + 1;
@@ -4345,8 +4390,10 @@
       if ($("musicLinkInput")) $("musicLinkInput").value = "";
       if ($("capInlineInput")) $("capInlineInput").placeholder = "Thêm một tin nhắn";
       updateCaptionPillUI();
+      const needReset = Boolean(state._dualCamNeedsReset);
+      state._dualCamNeedsReset = false;
       if (restartCam && state.session && $("panelCam").classList.contains("active")) {
-        startCamera();
+        resumeOrStartCamera(needReset);
       }
     }
 
@@ -7270,15 +7317,14 @@
         document.querySelectorAll("#feedContainer video").forEach((v) => { try { v.pause(); } catch {} });
       }
       if (tabName !== "cam") {
-        stopCamera();
+        scheduleCameraSleep(15000);
       }
       document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
       document.querySelectorAll(".dock-btn").forEach((b) => b.classList.remove("active"));
       if (tabName === "cam") {
         $("panelCam").classList.add("active"); $("dockCam").classList.add("active");
         if (state.session && !$("sendStage").classList.contains("active")) {
-          const track = state.stream?.getVideoTracks?.()?.[0];
-          if (!track || track.readyState !== "live") startCamera();
+          resumeOrStartCamera(false);
         }
       } else if (tabName === "grid") {
         $("panelGrid").classList.add("active"); $("dockGrid").classList.add("active");
@@ -8293,14 +8339,22 @@
         e.target.value = "";
         if (!file) return;
         if (file.type.startsWith("video/")) {
-          if (file.size <= 5.6 * 1024 * 1024) {
+          if (file.size <= 6.2 * 1024 * 1024) {
             enterSendStage(file, true);
             return;
           }
+          let warmAudioCtx = null;
           try {
-            const compressed = await compressVideoInBrowser(file);
-            if (compressed.size > 5.8 * 1024 * 1024) {
-              showToast("Video sau nén vẫn > 5.8 MB, hãy chọn đoạn ngắn hơn (≤ 12 giây) nhé!", 3800);
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) {
+              warmAudioCtx = new AC();
+              warmAudioCtx.resume().catch(() => {});
+            }
+          } catch {}
+          try {
+            const compressed = await compressVideoInBrowser(file, warmAudioCtx);
+            if (compressed.size > 7.5 * 1024 * 1024) {
+              showToast("Video sau nén vẫn > 7.5 MB, hãy chọn đoạn ngắn hơn nhé!", 3800);
               return;
             }
             showToast(`Đã nén gọn còn ${(compressed.size / (1024 * 1024)).toFixed(1)} MB!`);
