@@ -2653,8 +2653,6 @@
       warpCacheKey: "",
       warpMapX: null,
       warpMapY: null,
-      preUploadBlob: null,
-      preUploadPromise: null,
       lastPostedMoment: null,
       undoTimerId: null,
       chatMode: "friends",
@@ -2870,17 +2868,24 @@
 
       try {
         const token = await ensureValidToken();
-        const fsRes = await fetch(`${WORKER_URL}/firestore/users/${state.session.uid}/friends?pageSize=100`, {
-          headers: { "Authorization": `Bearer ${token}` }
-        });
-        if (!fsRes.ok) return;
-        const fsJson = await fsRes.json();
-        const uids = (fsJson.documents || []).map((d) => (d.name || "").split("/").pop()).filter(Boolean);
+        const uids = [];
+        let fPageToken = null;
+        for (let pg = 0; pg < 5; pg++) {
+          let fUrl = `${WORKER_URL}/firestore/users/${state.session.uid}/friends?pageSize=100`;
+          if (fPageToken) fUrl += `&pageToken=${encodeURIComponent(fPageToken)}`;
+          const fsRes = await fetch(fUrl, { headers: { "Authorization": `Bearer ${token}` } });
+          if (!fsRes.ok) { if (pg === 0) return; break; }
+          const fsJson = await fsRes.json();
+          const pageUids = (fsJson.documents || []).map((d) => (d.name || "").split("/").pop()).filter(Boolean);
+          uids.push(...pageUids);
+          fPageToken = fsJson.nextPageToken || null;
+          if (!fPageToken) break;
+        }
         $("friendCountLabel").textContent = String(uids.length);
         $("profFriendCount").textContent = String(uids.length);
 
         const cacheKey = `locket_friends_cache_${state.session.uid}`;
-        const uidSig = uids.slice(0, 50).join(",");
+        const uidSig = uids.join(",");
         let fetched = null;
         try {
           const rawC = localStorage.getItem(cacheKey);
@@ -2892,16 +2897,21 @@
           }
         } catch {}
         if (!fetched) {
-          fetched = await Promise.all(uids.slice(0, 50).map(async (fuid) => {
-            try {
-              const r = await callRpc("fetchUserV2", { user_uid: fuid });
-              const d = r?.result?.data || r?.result || {};
-              const name = [d.first_name, d.last_name].filter(Boolean).join(" ").trim() || d.username || fuid.slice(0, 6);
-              return { uid: fuid, name, avatar: replaceFirebaseWithCDN(d.profile_picture_url || "") };
-            } catch {
-              return { uid: fuid, name: fuid.slice(0, 6), avatar: "", _err: true };
-            }
-          }));
+          fetched = [];
+          for (let i = 0; i < uids.length; i += 25) {
+            const chunk = uids.slice(i, i + 25);
+            const batch = await Promise.all(chunk.map(async (fuid) => {
+              try {
+                const r = await callRpc("fetchUserV2", { user_uid: fuid });
+                const d = r?.result?.data || r?.result || {};
+                const name = [d.first_name, d.last_name].filter(Boolean).join(" ").trim() || d.username || fuid.slice(0, 6);
+                return { uid: fuid, name, avatar: replaceFirebaseWithCDN(d.profile_picture_url || "") };
+              } catch {
+                return { uid: fuid, name: fuid.slice(0, 6), avatar: "", _err: true };
+              }
+            }));
+            fetched.push(...batch);
+          }
           try { if (fetched.length && fetched.every((x) => !x._err)) localStorage.setItem(cacheKey, JSON.stringify({ sig: uidSig, ts: Date.now(), list: fetched })); } catch {}
         }
         state.friends = fetched;
@@ -3366,6 +3376,9 @@
       if (state.rainOverlay && state.rainOverlayCanvas) {
         ctx.drawImage(state.rainOverlayCanvas, 0, 0, size, size);
       }
+      if (state.isRecording && state.activeFrameCanvas && !state.boothMode) {
+        ctx.drawImage(state.activeFrameCanvas, 0, 0, size, size);
+      }
       if (state.dateStamp) {
         const now = new Date();
         const stamp = `'${String(now.getFullYear()).slice(-2)} ${String(now.getMonth()+1).padStart(2,"0")} ${String(now.getDate()).padStart(2,"0")}`;
@@ -3763,12 +3776,14 @@
 
       const stream = canvas.captureStream(30);
       let audioCtx = null;
+      let audioRouted = false;
       try {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const srcNode = audioCtx.createMediaElementSource(vid);
         const dest = audioCtx.createMediaStreamDestination();
         srcNode.connect(dest);
         dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+        audioRouted = true;
       } catch {}
 
       const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: targetBitsPerSec });
@@ -3780,7 +3795,7 @@
       });
 
       vid.currentTime = 0;
-      vid.muted = false;
+      vid.muted = !audioRouted;
       if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
       recorder.start(250);
       await vid.play().catch(async () => { vid.muted = true; await vid.play(); });
@@ -3815,6 +3830,7 @@
     }
 
     async function startHoldVideoRecording() {
+      if (state.boothMode) return;
       const video = $("camVideo");
       const canvas = $("camPreviewCanvas");
       if (!video.videoWidth || state.isRecording) return;
@@ -4182,13 +4198,13 @@
         $("sendPreviewImg").style.display = "none";
         $("sendPreviewVid").style.display = "block";
         $("sendPreviewVid").src = state.capturedUrl;
-        $("btnSaveLocal").style.visibility = "hidden";
+        $("btnSaveLocal").style.visibility = "visible";
         $("btnAiWash").style.display = "none";
         if ($("btnCustomThumb")) $("btnCustomThumb").style.display = "inline-flex";
         if ($("aiCompareBadge")) $("aiCompareBadge").style.display = "none";
-        state.preUploadBlob = null;
-        state.preUploadPromise = null;
       } else {
+        $("sendPreviewVid").pause();
+        $("sendPreviewVid").removeAttribute("src");
         $("sendPreviewVid").style.display = "none";
         $("sendPreviewImg").style.display = "block";
         $("sendPreviewImg").src = state.capturedUrl;
@@ -4196,14 +4212,6 @@
         $("btnAiWash").style.display = "inline-flex";
         if ($("btnCustomThumb")) $("btnCustomThumb").style.display = "none";
         if ($("aiCompareBadge")) $("aiCompareBadge").style.display = state.originalBeforeAiUrl ? "block" : "none";
-        const willApplyPolaroid = !opts.keepPolaroidRaw && state.polaroidStyle !== "off";
-        if (willApplyPolaroid) {
-          state.preUploadBlob = null;
-          state.preUploadPromise = null;
-        } else {
-          state.preUploadBlob = blob;
-          state.preUploadPromise = uploadBlobToStorage(blob, false).catch(() => null);
-        }
       }
       if ($("dualCamTools")) {
         $("dualCamTools").style.display = (!isVideo && state.dualMainCanvas && state.dualPipCanvas) ? "flex" : "none";
@@ -4223,14 +4231,18 @@
 
     function exitSendStage() {
       stopHoldVideoRecording(true);
+      const vidEl = $("sendPreviewVid");
+      if (vidEl) {
+        vidEl.pause();
+        vidEl.removeAttribute("src");
+        vidEl.load();
+      }
       $("sendStage").classList.remove("active");
       $("camStage").style.display = "flex";
       if (state.capturedUrl) { URL.revokeObjectURL(state.capturedUrl); state.capturedUrl = null; }
       state.capturedBlob = null;
       state.isVideo = false;
       state.quickModeIdx = 0;
-      state.preUploadBlob = null;
-      state.preUploadPromise = null;
       state.customThumbBlob = null;
       state.dualMainCanvas = null;
       state.dualPipCanvas = null;
@@ -4408,7 +4420,7 @@
         return {
           overlay_type: "caption", overlay_id: "caption:review", alt_text: t,
           data: {
-            text: t, text_color: "#FFFFFFE6", type: "review", max_lines: 1,
+            text: t, text_color: "#FFFFFFE6", type: "review", max_lines: maxLines,
             background: { material_blur: "regular", colors: [] },
             payload: { rating: stars }
           }
@@ -4660,11 +4672,7 @@
           momentData.thumbnail_url = thumbUrl;
           momentData.video_url = videoUrl;
         } else {
-          let preUrl = null;
-          if (state.preUploadPromise && state.preUploadBlob === state.capturedBlob) {
-            preUrl = await state.preUploadPromise.catch(() => null);
-          }
-          momentData.thumbnail_url = preUrl || await uploadBlobToStorage(state.capturedBlob, false);
+          momentData.thumbnail_url = await uploadBlobToStorage(state.capturedBlob, false);
         }
         if (state.recoveryDate) {
           momentData.streak_recovery_yyyymmdd = state.recoveryDate.replaceAll("-", "");
@@ -4951,7 +4959,7 @@
               </div>
               <span style="font-size:12px;color:var(--muted);">${timeLbl}</span>
             </div>
-            <div class="feed-media-box" data-mid="${m.canonical_uid || m.uid || ""}">
+            <div class="feed-media-box" data-mid="${escapeHtmlSafe(m.canonical_uid || m.uid || "")}">
               ${vid
                 ? `<video class="feed-vid" src="${vid}" poster="${thumb}" loop muted playsinline preload="metadata"></video>
                    <button class="feed-vid-mute" type="button" title="Bật/tắt tiếng">🔇</button>`
@@ -4963,9 +4971,9 @@
             <div class="feed-actions-bar">
               ${isMine
                 ? `<button class="btn-secondary feed-open-viewer" data-fidx="${idx}" style="flex:1;">👀 Xem lượt xem / Xóa</button>`
-                : `<input class="field-input feed-msg-input" data-uid="${uid}" data-mid="${m.canonical_uid || m.uid || ""}" placeholder="Gửi tin nhắn cho ${name}..." style="flex:1;padding:9px 13px;font-size:13px;" />
-                   <button class="feed-react-btn" data-emoji="💛" data-mid="${m.canonical_uid || m.uid || ""}">💛</button>
-                   <button class="feed-react-btn" data-emoji="😍😱🔥" data-mid="${m.canonical_uid || m.uid || ""}">🔥</button>`
+                : `<input class="field-input feed-msg-input" data-uid="${escapeHtmlSafe(uid)}" data-mid="${escapeHtmlSafe(m.canonical_uid || m.uid || "")}" placeholder="Gửi tin nhắn cho ${name}..." style="flex:1;padding:9px 13px;font-size:13px;" />
+                   <button class="feed-react-btn" data-emoji="💛" data-mid="${escapeHtmlSafe(m.canonical_uid || m.uid || "")}">💛</button>
+                   <button class="feed-react-btn" data-emoji="😍😱🔥" data-mid="${escapeHtmlSafe(m.canonical_uid || m.uid || "")}">🔥</button>`
               }
             </div>
           </div>`;
@@ -5009,7 +5017,7 @@
             const em = btn.dataset.emoji || "💛";
             const rect = btn.getBoundingClientRect();
             hapticTap(15);
-            spawnFloatingReactions(rect.left + rect.width / 2, rect.top, em.slice(0, 2));
+            spawnFloatingReactions(rect.left + rect.width / 2, rect.top, Array.from(em)[0] || "💛");
             if (!mid) return;
             try {
               await callRpc("reactToMoment", {
@@ -5169,6 +5177,7 @@
         vVid.style.display = "none";
         vVid.src = "";
         vImg.style.display = "block";
+        vImg.onerror = () => { vImg.onerror = null; vImg.style.display = "none"; };
         vImg.src = thumbUrl;
       }
       const cap = (m.overlays || []).find((o) => o?.data?.text)?.data?.text || m.caption || "";
@@ -5187,11 +5196,13 @@
         } else {
           const chips = views.slice(0, 18).map((v) => {
             const f = state.friendMap[v.user];
-            const nm = escapeHtmlSafe(f?.name || (v.user || "").slice(0, 6));
+            const rawNm = f?.name || (v.user || "").slice(0, 6) || "?";
+            const nm = escapeHtmlSafe(rawNm);
+            const initChar = escapeHtmlSafe((Array.from(rawNm)[0] || "?").toUpperCase());
             const safeAv = safeImgUrl(f?.avatar);
             const av = safeAv
               ? `<img src="${safeAv}" alt="${nm}" style="width:20px;height:20px;border-radius:999px;object-fit:cover;" />`
-              : `<span style="width:20px;height:20px;border-radius:999px;background:rgba(245,184,0,0.2);color:var(--gold);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;">${nm.slice(0, 1).toUpperCase()}</span>`;
+              : `<span style="width:20px;height:20px;border-radius:999px;background:rgba(245,184,0,0.2);color:var(--gold);display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;">${initChar}</span>`;
             return `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);font-size:11.5px;color:#fff;white-space:nowrap;">${av}<span>${nm}</span></span>`;
           }).join("");
           $("viewerViewsBox").innerHTML = `
@@ -5309,7 +5320,7 @@
               from: [{ collectionId: "entries" }],
               where: myFilter,
               orderBy: [{ field: { fieldPath: "date" }, direction: "DESCENDING" }],
-              limit: 200
+              limit: 500
             }
           })
         }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -5318,9 +5329,7 @@
           all = fastQ.filter((x) => x.document).map((x) => parseFirestoreMomentDoc(x.document));
           state.calMoments = all;
           renderCalendarMonth();
-          let bgCounting = false;
           if (aggTotal <= 0 && all.length >= 50) {
-            bgCounting = true;
             (async () => {
               try {
                 let counted = all.length;
@@ -5422,9 +5431,9 @@
           (byDay[d] = byDay[d] || []).push(item);
         }
       });
-      const firstDow = new Date(y, m - 1, 1).getDay();
+      const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
       const offset = firstDow === 0 ? 6 : firstDow - 1;
-      const daysInMonth = new Date(y, m, 0).getDate();
+      const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
       let html = "";
       for (let i = 0; i < offset; i++) html += `<div class="cal-cell empty"></div>`;
       for (let d = 1; d <= daysInMonth; d++) {
@@ -6004,7 +6013,7 @@
         $("btnClearFrame").style.display = "none";
         return;
       }
-      $("btnClearFrame").textContent = `✕ ${fr.name.slice(0, 14)}`;
+      $("btnClearFrame").textContent = `✕ ${Array.from(fr.name).slice(0, 14).join("")}`;
       $("btnClearFrame").style.display = "inline-flex";
 
       if (!fr.url) {
@@ -6474,7 +6483,8 @@
       { id: "gen_palette", icon: "🎨", name: "Hút màu ảnh" },
       { id: "poll", icon: "📊", name: "Bình chọn" },
       { id: "gen_star_sign", icon: "♐", name: "12 Hoàng đạo" },
-      { id: "gen_music", icon: "🎵", name: "Đang phát" }
+      { id: "gen_music", icon: "🎵", name: "Đang phát" },
+      { id: "gen_link", icon: "🔗", name: "Gắn link" }
     ];
 
     function renderWeatherBgPickerHtml() {
@@ -6845,7 +6855,7 @@
         updateCaptionPillUI();
         panel.innerHTML = `
           <div style="font-size:12px;font-weight:800;color:#d0b3ff;">🔗 Gắn liên kết (bấm mở trực tiếp trên Web)</div>
-          <input id="dynLinkUrl" class="field-input" style="padding:9px 12px;font-size:13px;" placeholder="https://tiktok.com/@..." value="${(state.caption.linkUrl || "").replace(/"/g, "&quot;")}" />
+          <input id="dynLinkUrl" class="field-input" style="padding:9px 12px;font-size:13px;" placeholder="https://tiktok.com/@..." value="${escapeHtmlSafe(state.caption.linkUrl || "")}" />
         `;
         panel.classList.add("open");
         $("dynLinkUrl")?.addEventListener("input", (e) => {
@@ -6876,8 +6886,8 @@
           panel.innerHTML = `
             <div style="font-size:12px;font-weight:800;color:var(--gold);">🎨 4 màu chủ đạo rút từ ảnh (chạm để đổi nền)</div>
             <div style="display:flex;gap:8px;align-items:center;">
-              <input id="dynCapIcon" class="field-input" style="width:62px;padding:7px;text-align:center;font-size:13px;" placeholder="Icon" value="${state.caption.icon}" />
-              <input id="dynCapText" class="field-input" style="flex:1;padding:7px 10px;font-size:13px;" placeholder="Nhập caption theo màu ảnh..." value="${state.caption.text.replace(/"/g, "&quot;")}" />
+              <input id="dynCapIcon" class="field-input" style="width:62px;padding:7px;text-align:center;font-size:13px;" placeholder="Icon" value="${escapeHtmlSafe(state.caption.icon)}" />
+              <input id="dynCapText" class="field-input" style="flex:1;padding:7px 10px;font-size:13px;" placeholder="Nhập caption theo màu ảnh..." value="${escapeHtmlSafe(state.caption.text)}" />
             </div>
             <div class="palette-swatch-row">
               ${cols.map((hex, i) => `
@@ -6952,27 +6962,11 @@
       $("btnAiGenCaption")?.addEventListener("click", (e) => generateAiCaptionForMode(modeId, e.currentTarget));
     }
 
-    function renderCaptionPresets(query = "") {
+    function renderCaptionPresets(query = "", onlyPills = false) {
       const q = query.trim().toLowerCase();
       const filtered = COLOR_PRESETS.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.sample_text || "").toLowerCase().includes(q));
       const list = $("capPresetsList");
-      const modesHtml = `
-        <div style="font-size:11px;font-weight:800;color:var(--muted);margin-bottom:6px;text-transform:uppercase;">Chế độ dữ liệu thật (Chạm để chỉnh)</div>
-        <div class="cap-modes-grid">
-          ${CAP_SPECIAL_MODES.map((m) => `
-            <button class="cap-mode-card ${state.caption.presetId === m.id ? "active" : ""}" data-mid="${m.id}">
-              <span class="cap-mode-ico">${m.icon}</span>
-              <span>${m.name}</span>
-            </button>
-          `).join("")}
-        </div>
-      `;
-      const searchBarHtml = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-          <input id="capSearchInputInline" class="field-input" style="flex:1;padding:8px 12px;font-size:12px;" placeholder="Tìm nhanh mẫu chữ & màu nền Locket..." value="${query.replace(/"/g, "&quot;")}" />
-        </div>
-      `;
-      const presetsHtml = `<div class="cap-pills-wrap locket-pills">` + filtered.map((p) => {
+      const pillsHtml = filtered.map((p) => {
         const cols = p.colors || [];
         const bgStyle = cols.length >= 2
           ? `background:linear-gradient(135deg, ${cols[0]}, ${cols[1]});color:${p.text_color || '#fff'};`
@@ -6980,26 +6974,43 @@
         const shortName = p.name.replace(/\s*\([^)]*\)/g, "").trim();
         const iconStr = (p.sample_icon && !p.sample_icon.includes(".")) ? `${p.sample_icon} ` : "";
         return `<button class="preset-pill" data-pid="${p.id}" style="${bgStyle}"><span>${iconStr}${shortName}</span></button>`;
-      }).join("") + `</div>`;
+      }).join("");
 
-      list.innerHTML = modesHtml + searchBarHtml + presetsHtml;
+      if (!onlyPills || !$("capPresetsPillsWrap")) {
+        const modesHtml = `
+          <div style="font-size:11px;font-weight:800;color:var(--muted);margin-bottom:6px;text-transform:uppercase;">Chế độ dữ liệu thật (Chạm để chỉnh)</div>
+          <div class="cap-modes-grid">
+            ${CAP_SPECIAL_MODES.map((m) => `
+              <button class="cap-mode-card ${state.caption.presetId === m.id ? "active" : ""}" data-mid="${m.id}">
+                <span class="cap-mode-ico">${m.icon}</span>
+                <span>${m.name}</span>
+              </button>
+            `).join("")}
+          </div>
+        `;
+        const searchBarHtml = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <input id="capSearchInputInline" class="field-input" style="flex:1;padding:8px 12px;font-size:12px;" placeholder="Tìm nhanh mẫu chữ & màu nền Locket..." value="${escapeHtmlSafe(query)}" />
+          </div>
+        `;
+        list.innerHTML = modesHtml + searchBarHtml + `<div id="capPresetsPillsWrap" class="cap-pills-wrap locket-pills">${pillsHtml}</div>`;
 
-      $("capSearchInputInline")?.addEventListener("input", (e) => {
-        const val = e.target.value;
-        renderCaptionPresets(val);
-        const inp = $("capSearchInputInline");
-        if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
-      });
-
-      list.querySelectorAll(".cap-mode-card").forEach((b) => {
-        b.addEventListener("click", () => {
-          list.querySelectorAll(".cap-mode-card").forEach((x) => x.classList.remove("active"));
-          b.classList.add("active");
-          openDynamicCapPanel(b.dataset.mid);
+        $("capSearchInputInline")?.addEventListener("input", (e) => {
+          renderCaptionPresets(e.target.value, true);
         });
-      });
 
-      list.querySelectorAll(".preset-pill").forEach((b) => {
+        list.querySelectorAll(".cap-mode-card").forEach((b) => {
+          b.addEventListener("click", () => {
+            list.querySelectorAll(".cap-mode-card").forEach((x) => x.classList.remove("active"));
+            b.classList.add("active");
+            openDynamicCapPanel(b.dataset.mid);
+          });
+        });
+      } else {
+        $("capPresetsPillsWrap").innerHTML = pillsHtml;
+      }
+
+      $("capPresetsPillsWrap")?.querySelectorAll(".preset-pill").forEach((b) => {
         b.addEventListener("click", () => {
           const p = COLOR_PRESETS.find((x) => x.id === b.dataset.pid);
           if (!p) return;
@@ -7975,7 +7986,7 @@
         try { shutterEl.setPointerCapture(e.pointerId); } catch {}
         clearTimeout(holdTimer);
         holdTimer = setTimeout(() => {
-          if (!pointerActive) return;
+          if (!pointerActive || state.boothMode) return;
           didHold = true;
           startHoldVideoRecording();
         }, 260);
@@ -8061,17 +8072,24 @@
       $("btnSaveLocal").addEventListener("click", () => {
         if (!state.capturedUrl) return;
         const a = document.createElement("a");
-        a.href = state.capturedUrl; a.download = `locket_${Date.now()}.jpg`; a.click();
+        const isWebm = state.isVideo && String(state.capturedBlob?.type || "").includes("webm");
+        const ext = state.isVideo ? (isWebm ? "webm" : "mp4") : "jpg";
+        a.href = state.capturedUrl; a.download = `locket_${Date.now()}.${ext}`; a.click();
       });
 
       $("capInlineInput").addEventListener("input", (e) => {
         state.caption.text = e.target.value;
       });
       let touchStartX = 0;
+      let touchSwipeValid = false;
       $("sendPreviewBox").addEventListener("touchstart", (e) => {
+        if (e.target.closest("#captionPillBox, input, textarea, button")) { touchSwipeValid = false; return; }
+        touchSwipeValid = true;
         touchStartX = e.changedTouches?.[0]?.clientX || 0;
       }, { passive: true });
       $("sendPreviewBox").addEventListener("touchend", (e) => {
+        if (!touchSwipeValid) return;
+        touchSwipeValid = false;
         const dx = (e.changedTouches?.[0]?.clientX || 0) - touchStartX;
         if (Math.abs(dx) > 48) {
           applyQuickCapMode(state.quickModeIdx + (dx < 0 ? 1 : -1));
@@ -8338,12 +8356,30 @@
         state.calMoments = [];
         state.calTotal = 0;
         state.calStreak = 0;
+        state.realStreak = 0;
+        state.flexJoinDate = "";
+        state.flexImgCache = {};
+        state.locationName = "";
+        state.weatherData = null;
+        state.userFirstName = "";
+        state.userLastName = "";
+        if ($("flexJoinDateInput")) $("flexJoinDateInput").value = "";
         state.chatList = [];
         state.groupList = [];
         state.activeChat = null;
         state.activeChatMessages = [];
         state.historyFilter = "all";
         state.clientDataSynced = false;
+        state.recoveryDate = "";
+        state.pendingAiStyle = null;
+        state.dualCamMode = false;
+        state.polaroidStyle = "off";
+        state.boothMode = false;
+        state.manualBoothShots = [];
+        applyActiveFrame(null);
+        syncPolaroidUI();
+        if ($("recoveryBadge")) $("recoveryBadge").style.display = "none";
+        if ($("undoPostBar")) $("undoPostBar").classList.remove("show");
         if ($("adminPinInput")) $("adminPinInput").value = "";
         if ($("adminStatusLabel")) {
           $("adminStatusLabel").textContent = "Bản chia sẻ mặc định giới hạn 2 lượt Rửa ảnh AI / ngày.";
@@ -8466,21 +8502,37 @@
         im.src = u;
       });
 
-      // Hold preview to compare before/after AI
+      // Hold preview to compare before/after AI (debounced so horizontal swipe doesn't flicker)
+      let aiHoldTimer = null;
+      let aiHoldStartX = 0;
       const showOrigPreview = (e) => {
-        if (e?.target?.closest?.("#captionPillBox")) return;
-        if (state.originalBeforeAiUrl && !state.isVideo) {
-          $("sendPreviewImg").src = state.originalBeforeAiUrl;
-          $("aiCompareBadge").textContent = "👀 Đang xem ảnh gốc";
+        if (e?.target?.closest?.("#captionPillBox, input, textarea, button")) return;
+        if (!state.originalBeforeAiUrl || state.isVideo) return;
+        aiHoldStartX = e.clientX || 0;
+        clearTimeout(aiHoldTimer);
+        aiHoldTimer = setTimeout(() => {
+          if (state.originalBeforeAiUrl && !state.isVideo) {
+            $("sendPreviewImg").src = state.originalBeforeAiUrl;
+            $("aiCompareBadge").textContent = "👀 Đang xem ảnh gốc";
+          }
+        }, 160);
+      };
+      const cancelAiHoldOnMove = (e) => {
+        if (aiHoldTimer && Math.abs((e.clientX || 0) - aiHoldStartX) > 12) {
+          clearTimeout(aiHoldTimer);
+          aiHoldTimer = null;
         }
       };
       const showAiPreview = () => {
+        clearTimeout(aiHoldTimer);
+        aiHoldTimer = null;
         if (state.originalBeforeAiUrl && !state.isVideo && state.capturedUrl) {
           $("sendPreviewImg").src = state.capturedUrl;
           $("aiCompareBadge").textContent = "👁️ Giữ ảnh để xem gốc";
         }
       };
       $("sendPreviewBox").addEventListener("pointerdown", showOrigPreview);
+      $("sendPreviewBox").addEventListener("pointermove", cancelAiHoldOnMove);
       $("sendPreviewBox").addEventListener("pointerup", showAiPreview);
       $("sendPreviewBox").addEventListener("pointercancel", showAiPreview);
       $("sendPreviewBox").addEventListener("pointerleave", showAiPreview);
