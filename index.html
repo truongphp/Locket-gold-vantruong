@@ -2779,7 +2779,7 @@
       const token = await ensureValidToken();
       const res = await fetch(`${WORKER_URL}/rpc/${endpoint}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}`, "X-Installation-Id": getInstallationId(), "X-Device-Model": "iPhone16,1" },
         body: JSON.stringify(bodyData),
         signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(18000) : undefined
       });
@@ -3781,6 +3781,7 @@
 
       vid.currentTime = 0;
       vid.muted = false;
+      if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
       recorder.start(250);
       await vid.play().catch(async () => { vid.muted = true; await vid.play(); });
 
@@ -4214,8 +4215,9 @@
       updateCaptionPillUI();
       updateQuotaBadges();
       if (!isVideo && !opts.keepPolaroidRaw && state.polaroidStyle !== "off") {
+        if ($("btnPublishLocket")) $("btnPublishLocket").disabled = true;
         ensurePolaroidLocationLabel();
-        applyPolaroidToCurrentPhoto();
+        applyPolaroidToCurrentPhoto().finally(() => { if ($("btnPublishLocket")) $("btnPublishLocket").disabled = false; });
       }
     }
 
@@ -4430,7 +4432,7 @@
           data: {
             text: t, text_color: "#FFFFFF", type: "poll", max_lines: maxLines,
             background: { colors: ["#2B2B30", "#18181B"] },
-            payload: { options: ["👍", "👎"] }
+            payload: { left_emoji: "👍", right_emoji: "👎" }
           }
         };
       }
@@ -4698,6 +4700,8 @@
       if (!state.capturedBlob || state.isVideo) return;
       if (getRemainingAiQuota() <= 0) return showToast("Hết 2 lượt AI hôm nay! Nhập mã quản trị trong Hồ sơ.");
       $("aiSheet").classList.remove("open");
+      if ($("btnAiWash")) $("btnAiWash").disabled = true;
+      if ($("btnPublishLocket")) $("btnPublishLocket").disabled = true;
       $("sendProcessingText").textContent = "ĐANG RỬA ẢNH...";
       $("sendProcessing").classList.add("show");
       try {
@@ -4764,6 +4768,8 @@
         showToast(`Lỗi AI: ${formatErr(err)}`, 3500);
       } finally {
         $("sendProcessing").classList.remove("show");
+        if ($("btnAiWash")) $("btnAiWash").disabled = false;
+        if ($("btnPublishLocket")) $("btnPublishLocket").disabled = false;
       }
     }
 
@@ -5312,7 +5318,9 @@
           all = fastQ.filter((x) => x.document).map((x) => parseFirestoreMomentDoc(x.document));
           state.calMoments = all;
           renderCalendarMonth();
+          let bgCounting = false;
           if (aggTotal <= 0 && all.length >= 50) {
+            bgCounting = true;
             (async () => {
               try {
                 let counted = all.length;
@@ -5370,7 +5378,9 @@
         }
         if (!streakVal) streakVal = computeStreakFromMoments(all);
         state.calMoments = all;
-        state.calTotal = aggTotal > 0 ? aggTotal : all.length;
+        if (!state.calTotal || aggTotal > 0 || state.calTotal < all.length) {
+          state.calTotal = aggTotal > 0 ? aggTotal : all.length;
+        }
         state.calStreak = streakVal;
         if (!state.flexJoinDate && all.length) {
           let minSec = Infinity;
@@ -5421,7 +5431,7 @@
         const list = byDay[d] || [];
         const iso = `${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
         if (list.length) {
-          const thumb = replaceFirebaseWithCDN(list[0].thumbnail_url || list[0].image_url || "");
+          const thumb = safeImgUrl(replaceFirebaseWithCDN(list[0].thumbnail_url || list[0].image_url || ""));
           html += `<div class="cal-cell" data-iso="${iso}"><img src="${thumb}" loading="lazy" alt="${d}" />${list.length > 1 ? `<span class="cal-count">${list.length}</span>` : ""}</div>`;
         } else {
           html += `<div class="cal-cell" data-iso="${iso}">${d}</div>`;
@@ -6125,7 +6135,7 @@
                 <div class="fx-tile ${state.dualCamMode ? "active" : ""}" id="fxDualCamTile"><div class="fx-thumb">📸</div><span>2 Cam</span></div>
                 <div class="fx-tile ${state.polaroidStyle === "dark" ? "active" : ""}" data-fx-polaroid="dark"><div class="fx-thumb">🖼️</div><span>Polaroid Đen</span></div>
                 <div class="fx-tile ${state.polaroidStyle === "blur" ? "active" : ""}" data-fx-polaroid="blur"><div class="fx-thumb">🎞️</div><span>Mờ + Dính</span></div>
-                <div class="fx-tile ${state.rainOverlay ? "active" : ""}" class="fx-rain-tile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
+                <div class="fx-tile fx-rain-tile ${state.rainOverlay ? "active" : ""}"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
                 ${fisheye ? `<div class="fx-tile ${state.activeFilter === fisheye.id ? "active" : ""}" data-fid="${fisheye.id}"><div class="fx-thumb">${fisheye.icon}</div><span>${fisheye.name}</span></div>` : ""}
               </div>
             </div>`;
@@ -6167,7 +6177,7 @@
             <div>
               <div class="fx-section-title">🎞️ Màu Phim &amp; Máy ảnh</div>
               <div class="fx-hscroll">
-                <div class="fx-tile ${state.rainOverlay ? "active" : ""}" class="fx-rain-tile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
+                <div class="fx-tile fx-rain-tile ${state.rainOverlay ? "active" : ""}"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
                 ${films.filter((f) => f.id !== "none").map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
               </div>
             </div>
@@ -6931,8 +6941,8 @@
           : "");
       panel.innerHTML = `
         <div style="display:flex;gap:8px;align-items:center;">
-          <input id="dynCapIcon" class="field-input" style="width:66px;padding:8px;text-align:center;font-size:13px;" placeholder="Icon" value="${state.caption.icon}" />
-          <input id="dynCapText" class="field-input" style="flex:1;padding:8px 11px;font-size:13px;" placeholder="${cfg.placeholder}" value="${state.caption.text}" />
+          <input id="dynCapIcon" class="field-input" style="width:66px;padding:8px;text-align:center;font-size:13px;" placeholder="Icon" value="${escapeHtmlSafe(state.caption.icon)}" />
+          <input id="dynCapText" class="field-input" style="flex:1;padding:8px 11px;font-size:13px;" placeholder="${escapeHtmlSafe(cfg.placeholder)}" value="${escapeHtmlSafe(state.caption.text)}" />
         </div>
         ${aiBtnHtml}
       `;
@@ -8457,7 +8467,8 @@
       });
 
       // Hold preview to compare before/after AI
-      const showOrigPreview = () => {
+      const showOrigPreview = (e) => {
+        if (e?.target?.closest?.("#captionPillBox")) return;
         if (state.originalBeforeAiUrl && !state.isVideo) {
           $("sendPreviewImg").src = state.originalBeforeAiUrl;
           $("aiCompareBadge").textContent = "👀 Đang xem ảnh gốc";
