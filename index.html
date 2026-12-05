@@ -3856,7 +3856,8 @@
         const maxDur = Math.min(vid.duration || 10, 90);
         const size = maxDur > 45 ? 480 : (maxDur > 20 ? 540 : 640);
         const fps = maxDur > 30 ? 24 : 30;
-        const targetBitsPerSec = Math.max(260000, Math.min(2800000, Math.floor((3.8 * 8 * 1024 * 1024) / Math.max(maxDur, 2))));
+        const budgetMB = maxDur > 30 ? 3.5 : 4.0;
+        const targetBitsPerSec = Math.max(220000, Math.min(2600000, Math.floor((budgetMB * 8 * 1024 * 1024) / Math.max(maxDur, 2))));
         const canvas = document.createElement("canvas");
         canvas.width = size; canvas.height = size;
         const ctx = canvas.getContext("2d");
@@ -3876,7 +3877,8 @@
           }
         } catch {}
 
-        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: targetBitsPerSec, audioBitsPerSecond: 96000 });
+        const audioBps = maxDur > 30 ? 64000 : 96000;
+        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: targetBitsPerSec, audioBitsPerSecond: audioBps });
         const chunks = [];
         recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
 
@@ -8339,7 +8341,7 @@
         e.target.value = "";
         if (!file) return;
         if (file.type.startsWith("video/")) {
-          if (file.size <= 6.2 * 1024 * 1024) {
+          if (file.size <= 5.6 * 1024 * 1024) {
             enterSendStage(file, true);
             return;
           }
@@ -8353,8 +8355,8 @@
           } catch {}
           try {
             const compressed = await compressVideoInBrowser(file, warmAudioCtx);
-            if (compressed.size > 7.5 * 1024 * 1024) {
-              showToast("Video sau nén vẫn > 7.5 MB, hãy chọn đoạn ngắn hơn nhé!", 3800);
+            if (compressed.size > 5.8 * 1024 * 1024) {
+              showToast("Video sau nén vẫn > 5.8 MB (giới hạn Locket), hãy chọn đoạn ngắn hơn nhé!", 3800);
               return;
             }
             showToast(`Đã nén gọn còn ${(compressed.size / (1024 * 1024)).toFixed(1)} MB!`);
