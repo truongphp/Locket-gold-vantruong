@@ -2780,7 +2780,8 @@
       const res = await fetch(`${WORKER_URL}/rpc/${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify(bodyData)
+        body: JSON.stringify(bodyData),
+        signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(18000) : undefined
       });
       const rawTxt = await res.text().catch(() => "");
       let json = {};
@@ -2878,16 +2879,31 @@
         $("friendCountLabel").textContent = String(uids.length);
         $("profFriendCount").textContent = String(uids.length);
 
-        const fetched = await Promise.all(uids.slice(0, 50).map(async (fuid) => {
-          try {
-            const r = await callRpc("fetchUserV2", { user_uid: fuid });
-            const d = r?.result?.data || r?.result || {};
-            const name = [d.first_name, d.last_name].filter(Boolean).join(" ").trim() || d.username || fuid.slice(0, 6);
-            return { uid: fuid, name, avatar: replaceFirebaseWithCDN(d.profile_picture_url || "") };
-          } catch {
-            return { uid: fuid, name: fuid.slice(0, 6), avatar: "" };
+        const cacheKey = `locket_friends_cache_${state.session.uid}`;
+        const uidSig = uids.slice(0, 50).join(",");
+        let fetched = null;
+        try {
+          const rawC = localStorage.getItem(cacheKey);
+          if (rawC) {
+            const parsedC = JSON.parse(rawC);
+            if (parsedC && parsedC.sig === uidSig && Array.isArray(parsedC.list) && (Date.now() - (parsedC.ts || 0) < 12 * 3600 * 1000)) {
+              fetched = parsedC.list;
+            }
           }
-        }));
+        } catch {}
+        if (!fetched) {
+          fetched = await Promise.all(uids.slice(0, 50).map(async (fuid) => {
+            try {
+              const r = await callRpc("fetchUserV2", { user_uid: fuid });
+              const d = r?.result?.data || r?.result || {};
+              const name = [d.first_name, d.last_name].filter(Boolean).join(" ").trim() || d.username || fuid.slice(0, 6);
+              return { uid: fuid, name, avatar: replaceFirebaseWithCDN(d.profile_picture_url || "") };
+            } catch {
+              return { uid: fuid, name: fuid.slice(0, 6), avatar: "", _err: true };
+            }
+          }));
+          try { if (fetched.length && fetched.every((x) => !x._err)) localStorage.setItem(cacheKey, JSON.stringify({ sig: uidSig, ts: Date.now(), list: fetched })); } catch {}
+        }
         state.friends = fetched;
         state.friendMap = {};
         fetched.forEach((f) => { state.friendMap[f.uid] = f; });
@@ -4218,6 +4234,7 @@
       state.dualPipCanvas = null;
       if ($("dualCamTools")) $("dualCamTools").style.display = "none";
       state.polaroidRawBlob = null;
+      state.polaroidCustomEdited = false;
       if ($("polaroidTools")) $("polaroidTools").style.display = "none";
       if (state.originalBeforeAiUrl) { URL.revokeObjectURL(state.originalBeforeAiUrl); state.originalBeforeAiUrl = null; }
       state.originalBeforeAiBlob = null;
@@ -5295,6 +5312,28 @@
           all = fastQ.filter((x) => x.document).map((x) => parseFirestoreMomentDoc(x.document));
           state.calMoments = all;
           renderCalendarMonth();
+          if (aggTotal <= 0 && all.length >= 50) {
+            (async () => {
+              try {
+                let counted = 0, pTok = null;
+                for (let pg = 0; pg < SHARE_CAL_MAX_PAGES; pg++) {
+                  let u = `${WORKER_URL}/firestore-locket/history/${state.session.uid}/entries?orderBy=${encodeURIComponent("date desc")}&pageSize=300`;
+                  if (pTok) u += `&pageToken=${encodeURIComponent(pTok)}`;
+                  const rr = await fetch(u, { headers: { "Authorization": `Bearer ${token}` } });
+                  if (!rr.ok) break;
+                  const jj = await rr.json();
+                  const docs = (jj.documents || []).map(parseFirestoreMomentDoc).filter((m) => !m.user || m.user === state.session.uid);
+                  counted += docs.length;
+                  if (counted > state.calTotal) {
+                    state.calTotal = counted;
+                    if ($("calTotalCount")) $("calTotalCount").textContent = String(counted);
+                  }
+                  pTok = jj.nextPageToken || null;
+                  if (!pTok) break;
+                }
+              } catch (_) {}
+            })();
+          }
         } else {
           const maxPages = aggTotal > 0 ? 2 : SHARE_CAL_MAX_PAGES;
           const pSize = aggTotal > 0 ? 100 : 300;
@@ -5525,14 +5564,38 @@
       const box = $("chatListContainer");
       box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:26px;">Đang tải danh sách nhóm...</div>`;
       try {
-        const res = await callRpc("getGroupsState", { last_fetched_at: 0, current_group_ids: [] });
+        let res;
+        try {
+          res = await callRpc("getGroupsState", { last_fetched_at: 0, current_group_ids: [] });
+        } catch (firstErr) {
+          res = await callRpc("getGroupsState", {});
+        }
         const d = res?.result?.data || res?.data || res?.result || {};
-        let groups = d.groups || d.group_chats || d.updated_groups || d.new_groups || [];
+        let groups = d.groups || d.group_chats || d.updated_groups || d.new_groups || d.group_states || d.groups_by_id || d.groups_map || [];
         if (!Array.isArray(groups) && typeof groups === "object") groups = Object.values(groups);
         const ids = d.current_group_ids || [];
-        state.groupList = groups.length
-          ? groups
-          : ids.map((id, idx) => ({ id, name: `Nhóm #${idx + 1} (${String(id).slice(-4)})` }));
+        if (!groups.length && ids.length) {
+          const tok = await ensureValidToken();
+          groups = await Promise.all(ids.map(async (gid, idx) => {
+            for (const base of ["firestore-locket", "firestore"]) {
+              try {
+                const gr = await fetch(`${WORKER_URL}/${base}/groups/${encodeURIComponent(gid)}`, {
+                  headers: { "Authorization": `Bearer ${tok}` }
+                });
+                if (gr.ok) {
+                  const gd = await gr.json();
+                  const f = gd?.fields || {};
+                  const gName = f.name?.stringValue || f.title?.stringValue || "";
+                  const rawM = f.members?.arrayValue?.values || f.member_uids?.arrayValue?.values || [];
+                  const memUids = rawM.map((v) => v.stringValue).filter(Boolean);
+                  if (gName || memUids.length) return { id: gid, name: gName, members: memUids };
+                }
+              } catch (_) {}
+            }
+            return { id: gid, name: `Nhóm #${idx + 1} (${String(gid).slice(-4)})` };
+          }));
+        }
+        state.groupList = groups;
         if (!state.groupList.length) {
           box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:26px;">Bạn chưa tham gia nhóm nào.</div>`;
           return;
@@ -5568,6 +5631,8 @@
             state.activeChat = null;
             $("chatReplyInputRow").style.display = "none";
             $("chatReplyTitle").textContent = g.name || g.title || `Nhóm #${idx + 1}`;
+            if ($("chatReplySub")) $("chatReplySub").textContent = "Tin nhắn nhóm Locket";
+            if ($("chatReplyAvatar")) $("chatReplyAvatar").innerHTML = "<span>👥</span>";
             $("chatReplyBody").innerHTML = `<div style="text-align:center;color:var(--muted);padding:16px;">Đang tải tin nhắn nhóm...</div>`;
             $("chatReplySheet").classList.add("open");
             try {
@@ -5601,12 +5666,12 @@
               $("chatReplyBody").innerHTML = renderChatBubbles(parsed, "Thành viên");
               $("chatReplyBody").scrollTop = $("chatReplyBody").scrollHeight;
             } catch (err) {
-              $("chatReplyBody").innerHTML = `<div style="color:var(--danger);font-size:12px;">Không tải được tin nhóm: ${formatErr(err)}</div>`;
+              $("chatReplyBody").innerHTML = `<div style="color:var(--danger);font-size:12px;">Không tải được tin nhóm: ${escapeHtmlSafe(formatErr(err))}</div>`;
             }
           });
         });
       } catch (err) {
-        box.innerHTML = `<div style="text-align:center;color:var(--danger);padding:20px;">${formatErr(err)}</div>`;
+        box.innerHTML = `<div style="text-align:center;color:var(--danger);padding:20px;">${escapeHtmlSafe(formatErr(err))}</div>`;
       }
     }
 
@@ -6027,7 +6092,7 @@
                 <div class="fx-tile ${state.dualCamMode ? "active" : ""}" id="fxDualCamTile"><div class="fx-thumb">📸</div><span>2 Cam</span></div>
                 <div class="fx-tile ${state.polaroidStyle === "dark" ? "active" : ""}" data-fx-polaroid="dark"><div class="fx-thumb">🖼️</div><span>Polaroid Đen</span></div>
                 <div class="fx-tile ${state.polaroidStyle === "blur" ? "active" : ""}" data-fx-polaroid="blur"><div class="fx-thumb">🎞️</div><span>Mờ + Dính</span></div>
-                <div class="fx-tile ${state.rainOverlay ? "active" : ""}" id="fxRainTile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
+                <div class="fx-tile ${state.rainOverlay ? "active" : ""}" class="fx-rain-tile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
                 ${fisheye ? `<div class="fx-tile ${state.activeFilter === fisheye.id ? "active" : ""}" data-fid="${fisheye.id}"><div class="fx-thumb">${fisheye.icon}</div><span>${fisheye.name}</span></div>` : ""}
               </div>
             </div>`;
@@ -6069,7 +6134,7 @@
             <div>
               <div class="fx-section-title">🎞️ Màu Phim &amp; Máy ảnh</div>
               <div class="fx-hscroll">
-                <div class="fx-tile ${state.rainOverlay ? "active" : ""}" id="fxRainTile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
+                <div class="fx-tile ${state.rainOverlay ? "active" : ""}" class="fx-rain-tile"><div class="fx-thumb">🌧️</div><span>Nền Mưa</span></div>
                 ${films.filter((f) => f.id !== "none").map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}
               </div>
             </div>
@@ -6179,8 +6244,8 @@
         });
       });
 
-      if ($("fxRainTile")) {
-        $("fxRainTile").addEventListener("click", async () => {
+      document.querySelectorAll(".fx-rain-tile").forEach((rainEl) => {
+        rainEl.addEventListener("click", async () => {
           state.rainOverlay = !state.rainOverlay;
           if (state.rainOverlay && !state.rainOverlayCanvas) {
             try {
@@ -6193,7 +6258,7 @@
           showToast(state.rainOverlay ? "Đã bật hiệu ứng Nền Mưa 🌧️" : "Đã tắt Nền Mưa");
           renderFxSheet($("fxFrameSearch").value);
         });
-      }
+      });
       body.querySelectorAll("[data-fid]").forEach((el) => {
         el.addEventListener("click", () => {
           selectFilter(el.dataset.fid);
@@ -6332,9 +6397,9 @@
         const stObj = stRes?.result?.streak || stRes?.result?.data?.streak;
         const cnt = parseInt(stObj?.count || stObj?.current || "0", 10) || 0;
         if (cnt > 0) state.realStreak = cnt;
-        return state.realStreak || cnt || 1;
+        return state.realStreak || state.calStreak || cnt || 1;
       } catch {
-        return state.realStreak || 1;
+        return state.realStreak || state.calStreak || 1;
       }
     }
 
@@ -6364,7 +6429,6 @@
       { id: "breaking_news", icon: "🚨", name: "Tin nóng" },
       { id: "gen_quote", icon: "❝", name: "Trích dẫn" },
       { id: "gen_palette", icon: "🎨", name: "Hút màu ảnh" },
-      { id: "gen_link", icon: "🔗", name: "Gắn liên kết" },
       { id: "poll", icon: "📊", name: "Bình chọn" },
       { id: "gen_star_sign", icon: "♐", name: "12 Hoàng đạo" },
       { id: "gen_music", icon: "🎵", name: "Đang phát" }
@@ -7472,24 +7536,7 @@
       if (sp && !sp.classList.contains("hide")) sp.classList.add("hide");
     }
 
-    function initPwaManifest() {
-      try {
-        const manifest = {
-          name: "Locket Gold Studio",
-          short_name: "Locket Gold",
-          start_url: location.href,
-          display: "standalone",
-          background_color: "#070706",
-          theme_color: "#12100c",
-          icons: [{ src: "https://i.ibb.co/sJmwb3WL/IMG-1730.jpg", sizes: "512x512", type: "image/jpeg" }]
-        };
-        const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
-        const link = document.createElement("link");
-        link.rel = "manifest";
-        link.href = URL.createObjectURL(blob);
-        document.head.appendChild(link);
-      } catch {}
-    }
+
 
     function renderFriendsSheetList(query = "") {
       const box = $("frPanelList");
@@ -7700,7 +7747,7 @@
           loadIncomingRequestsSheet();
         });
       } catch (err) {
-        box.innerHTML = `<div style="text-align:center;color:var(--danger);padding:20px;">${formatErr(err)}</div>`;
+        box.innerHTML = `<div style="text-align:center;color:var(--danger);padding:20px;">${escapeHtmlSafe(formatErr(err))}</div>`;
       }
     }
 
@@ -7726,6 +7773,7 @@
         $("loginSubmitBtn").disabled = true; $("loginStatus").textContent = "Đang đăng nhập...";
         try {
           await loginWithEmailPass(email, pass);
+          $("loginPass").value = "";
           $("loginScreen").classList.remove("active");
           onAuthenticated();
         } catch (err) {
@@ -8223,7 +8271,11 @@
         }
       });
       $("btnLogout").addEventListener("click", () => {
-        try { localStorage.removeItem("locket_share_session_v1"); } catch {}
+        try {
+          localStorage.removeItem("locket_share_session_v1");
+          Object.keys(localStorage).forEach((k) => { if (k.startsWith("locket_friends_cache_")) localStorage.removeItem(k); });
+        } catch {}
+        if ($("loginPass")) $("loginPass").value = "";
         stopCamera();
         exitSendStage();
         state.session = null;
@@ -8288,11 +8340,18 @@
       });
       $("btnFlexDownload").addEventListener("click", () => {
         try {
-          $("flexMainCanvas").toBlob((blob) => {
+          $("flexMainCanvas").toBlob(async (blob) => {
             if (!blob) return showToast("Không xuất được ảnh!");
+            const fileName = `locket_flex_${state.flexCardIdx + 1}.png`;
+            if (navigator.canShare && typeof File !== "undefined") {
+              const f = new File([blob], fileName, { type: "image/png" });
+              if (navigator.canShare({ files: [f] })) {
+                try { await navigator.share({ files: [f], title: "Locket Gold Flex Card" }); return; } catch (e) { if (e?.name === "AbortError") return; }
+              }
+            }
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
-            a.download = `locket_flex_${state.flexCardIdx + 1}.png`;
+            a.download = fileName;
             a.click();
             setTimeout(() => URL.revokeObjectURL(a.href), 5000);
             showToast("Đã tải thẻ về máy!");
@@ -8448,7 +8507,7 @@
             }
           });
         } catch (err) {
-          out.innerHTML = `<div style="color:var(--danger);font-size:13px;">Không tìm được: ${formatErr(err)}</div>`;
+          out.innerHTML = `<div style="color:var(--danger);font-size:13px;">Không tìm được: ${escapeHtmlSafe(formatErr(err))}</div>`;
         }
       });
 
@@ -8498,7 +8557,6 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      initPwaManifest();
       let savedTheme = "gold";
       try { savedTheme = localStorage.getItem("locket_share_theme") || "gold"; } catch {}
       applyCameraTheme(savedTheme);
