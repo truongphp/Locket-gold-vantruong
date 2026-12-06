@@ -3814,7 +3814,7 @@
     // =========================================================================
     // IN-BROWSER AUTOMATIC VIDEO COMPRESSION (< 5.5 MB SQUARE MP4)
     // =========================================================================
-    async function compressVideoInBrowser(file, preAudioCtx = null) {
+    async function compressVideoInBrowser(file, preAudioCtx = null, opts = {}) {
       if (typeof MediaRecorder === "undefined") {
         throw new Error("Trình duyệt không hỗ trợ nén video trực tiếp.");
       }
@@ -3828,10 +3828,11 @@
       const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
       if (!mimeType) throw new Error("Không tìm thấy bộ mã hóa video phù hợp.");
 
+      const compact = Boolean(opts.compact);
       const proc = $("camProcessing");
       const procTxt = $("camProcessingText");
       proc.classList.add("show");
-      procTxt.textContent = "ĐANG NÉN VIDEO 0%...";
+      procTxt.textContent = compact ? "ĐANG NÉN GỌN THÊM 0%..." : "ĐANG NÉN VIDEO 0%...";
 
       const srcUrl = URL.createObjectURL(file);
       const vid = document.createElement("video");
@@ -3840,12 +3841,14 @@
       vid.setAttribute("playsinline", "");
       vid.setAttribute("webkit-playsinline", "");
       vid.preload = "auto";
-      vid.muted = false;
+      vid.muted = true;
       vid.style.cssText = "position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none;left:-9999px;top:0;";
       document.body.appendChild(vid);
 
       let wakeLock = null;
       let audioCtx = preAudioCtx;
+      let audioBufSrc = null;
+      const ownAudioCtx = !preAudioCtx;
       try {
         try { wakeLock = await navigator.wakeLock?.request?.("screen"); } catch {}
         await new Promise((res, rej) => {
@@ -3854,31 +3857,73 @@
         });
 
         const maxDur = Math.min(vid.duration || 10, 90);
-        const size = maxDur > 45 ? 480 : (maxDur > 20 ? 540 : 640);
-        const fps = maxDur > 30 ? 24 : 30;
-        const budgetMB = maxDur > 30 ? 3.5 : 4.0;
-        const targetBitsPerSec = Math.max(220000, Math.min(2600000, Math.floor((budgetMB * 8 * 1024 * 1024) / Math.max(maxDur, 2))));
+        // iOS Safari VideoToolbox H.264 scales bitrate primarily by (width*height*fps),
+        // so we use macroblock-aligned (x16) tiers + real FPS throttling.
+        let size, fps, budgetMB;
+        if (compact) {
+          if (maxDur > 55)      { size = 288; fps = 15; budgetMB = 2.4; }
+          else if (maxDur > 35) { size = 320; fps = 16; budgetMB = 2.7; }
+          else                  { size = 352; fps = 18; budgetMB = 3.0; }
+        } else {
+          if (maxDur > 70)      { size = 320; fps = 15; budgetMB = 3.0; }
+          else if (maxDur > 48) { size = 352; fps = 18; budgetMB = 3.2; }
+          else if (maxDur > 30) { size = 400; fps = 20; budgetMB = 3.5; }
+          else if (maxDur > 18) { size = 480; fps = 24; budgetMB = 3.8; }
+          else                  { size = 640; fps = 30; budgetMB = 4.2; }
+        }
+        const targetBitsPerSec = Math.max(180000, Math.min(2400000, Math.floor((budgetMB * 8 * 1024 * 1024) / Math.max(maxDur, 2))));
         const canvas = document.createElement("canvas");
         canvas.width = size; canvas.height = size;
         const ctx = canvas.getContext("2d");
 
         const stream = canvas.captureStream(fps);
-        let audioRouted = false;
+        let audioMode = "none"; // "buffer" | "element" | "none"
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (AC) {
             if (!audioCtx || audioCtx.state === "closed") audioCtx = new AC();
             if (audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
-            const srcNode = audioCtx.createMediaElementSource(vid);
             const dest = audioCtx.createMediaStreamDestination();
-            srcNode.connect(dest);
-            dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-            audioRouted = true;
+            // Silent keep-alive sink so iOS WebAudio never suspends graph pumping
+            const keepAliveGain = audioCtx.createGain();
+            keepAliveGain.gain.value = 0.0001;
+            keepAliveGain.connect(audioCtx.destination);
+
+            // Primary path: decode audio directly from file bytes (immune to iOS muted autoplay block)
+            if (file.size <= 150 * 1024 * 1024) {
+              try {
+                const rawBuf = await file.arrayBuffer();
+                const decoded = await audioCtx.decodeAudioData(rawBuf.slice(0));
+                if (decoded && decoded.duration > 0.05) {
+                  audioBufSrc = audioCtx.createBufferSource();
+                  audioBufSrc.buffer = decoded;
+                  audioBufSrc.connect(dest);
+                  audioBufSrc.connect(keepAliveGain);
+                  dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+                  audioMode = "buffer";
+                }
+              } catch {}
+            }
+
+            // Fallback path for >150MB files or codecs decodeAudioData cannot parse
+            if (audioMode === "none") {
+              try {
+                const elemSrc = audioCtx.createMediaElementSource(vid);
+                elemSrc.connect(dest);
+                elemSrc.connect(keepAliveGain);
+                dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+                audioMode = "element";
+              } catch {}
+            }
           }
         } catch {}
 
-        const audioBps = maxDur > 30 ? 64000 : 96000;
-        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: targetBitsPerSec, audioBitsPerSecond: audioBps });
+        const audioBps = maxDur > 25 ? 64000 : 96000;
+        const recorder = new MediaRecorder(stream, {
+          mimeType,
+          videoBitsPerSecond: targetBitsPerSec,
+          audioBitsPerSecond: audioBps
+        });
         const chunks = [];
         recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
 
@@ -3887,16 +3932,26 @@
         });
 
         vid.currentTime = 0;
-        vid.muted = !audioRouted;
+        // Keep video muted whenever audio is decoded via AudioBuffer (guarantees Safari never blocks play())
+        vid.muted = (audioMode !== "element");
         if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume().catch(() => {});
+
+        await vid.play().catch(async () => {
+          vid.muted = true;
+          await vid.play();
+        });
         recorder.start(250);
-        await vid.play().catch(async () => { vid.muted = true; await vid.play(); });
+        if (audioBufSrc) {
+          try { audioBufSrc.start(0, 0, maxDur); } catch {}
+        }
 
         const vw = vid.videoWidth || 720;
         const vh = vid.videoHeight || 720;
         const side = Math.min(vw, vh);
         const sx = (vw - side) / 2;
         const sy = (vh - side) / 2;
+        const minFrameMs = 1000 / fps;
+        let lastDrawTs = 0;
 
         let aborted = false;
         let abortReason = "";
@@ -3904,6 +3959,7 @@
         const cleanupAndStop = (isAbort = false, reason = "") => {
           if (compRafId) { cancelAnimationFrame(compRafId); compRafId = null; }
           vid.pause();
+          if (audioBufSrc) { try { audioBufSrc.stop(); } catch {} audioBufSrc = null; }
           if (isAbort) { aborted = true; abortReason = reason; }
           if (recorder.state !== "inactive") {
             try { recorder.stop(); } catch {}
@@ -3912,16 +3968,20 @@
 
         const hardTimeout = setTimeout(() => {
           cleanupAndStop(true, "Nén video quá thời gian, hãy thử lại nhé!");
-        }, Math.max(120000, Math.round((maxDur + 30) * 1000)));
+        }, Math.max(130000, Math.round((maxDur + 35) * 1000)));
 
         try {
           await new Promise((resolve) => {
-            const drawStep = () => {
+            const drawStep = (ts) => {
               if (aborted) { resolve(); return; }
-              const pct = Math.min(99, Math.round((vid.currentTime / maxDur) * 100));
-              procTxt.textContent = `ĐANG NÉN VIDEO ${pct}%...`;
-              ctx.drawImage(vid, sx, sy, side, side, 0, 0, size, size);
+              if (!lastDrawTs || (ts - lastDrawTs) >= minFrameMs) {
+                lastDrawTs = ts;
+                const pct = Math.min(99, Math.round((vid.currentTime / maxDur) * 100));
+                procTxt.textContent = compact ? `ĐANG NÉN GỌN THÊM ${pct}%...` : `ĐANG NÉN VIDEO ${pct}%...`;
+                ctx.drawImage(vid, sx, sy, side, side, 0, 0, size, size);
+              }
               if (vid.ended || vid.currentTime >= maxDur) {
+                ctx.drawImage(vid, sx, sy, side, side, 0, 0, size, size);
                 cleanupAndStop(false);
                 resolve();
                 return;
@@ -3941,8 +4001,9 @@
         }
         return outBlob;
       } finally {
+        if (audioBufSrc) { try { audioBufSrc.stop(); } catch {} }
         if (wakeLock) wakeLock.release().catch(() => {});
-        if (audioCtx) audioCtx.close().catch(() => {});
+        if (ownAudioCtx && audioCtx) audioCtx.close().catch(() => {});
         vid.pause();
         vid.removeAttribute("src");
         vid.remove();
@@ -3993,7 +4054,7 @@
       if (state.flashOn && state.facingMode === "environment") {
         setHardwareTorch(true).catch(() => {});
       }
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 650000 });
+      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 650000, audioBitsPerSecond: 64000 });
       state.mediaRecorder = recorder;
       const chunks = [];
       recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -8351,10 +8412,20 @@
             if (AC) {
               warmAudioCtx = new AC();
               warmAudioCtx.resume().catch(() => {});
+              // Unlock iOS Safari WebAudio synchronously inside file picker gesture
+              const silentBuf = warmAudioCtx.createBuffer(1, 1, 22050);
+              const silentSrc = warmAudioCtx.createBufferSource();
+              silentSrc.buffer = silentBuf;
+              silentSrc.connect(warmAudioCtx.destination);
+              silentSrc.start(0);
             }
           } catch {}
           try {
-            const compressed = await compressVideoInBrowser(file, warmAudioCtx);
+            let compressed = await compressVideoInBrowser(file, warmAudioCtx, { compact: false });
+            if (compressed.size > 5.8 * 1024 * 1024) {
+              showToast("Video còn lớn, đang tự nén gọn thêm cho vừa 5.8 MB...", 2600);
+              compressed = await compressVideoInBrowser(file, warmAudioCtx, { compact: true });
+            }
             if (compressed.size > 5.8 * 1024 * 1024) {
               showToast("Video sau nén vẫn > 5.8 MB (giới hạn Locket), hãy chọn đoạn ngắn hơn nhé!", 3800);
               return;
@@ -8364,6 +8435,8 @@
           } catch (err) {
             $("camProcessing").classList.remove("show");
             showToast(`Không nén được video trên máy: ${err.message}`, 3600);
+          } finally {
+            if (warmAudioCtx) warmAudioCtx.close().catch(() => {});
           }
           return;
         }
