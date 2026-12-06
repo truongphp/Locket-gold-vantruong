@@ -1904,6 +1904,103 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
     }
+    /* AI | Caption 3-Color Live Status Bar (Inside Sheets) */
+    .ai-health-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 11px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    .ai-health-bar:active { transform: scale(0.985); }
+    .ai-health-item {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .ai-health-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.84);
+      line-height: 1;
+    }
+    .ai-health-tag {
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .ai-health-tag.lv-green { color: #30d158; }
+    .ai-health-tag.lv-gray { color: #a1a1aa; }
+    .ai-health-tag.lv-red { color: #ff453a; }
+    .ai-health-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .ai-health-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s var(--spring), background 0.25s ease;
+    }
+    .ai-health-fill.lv-green { background: linear-gradient(90deg, #30d158, #63e6be); }
+    .ai-health-fill.lv-gray { background: linear-gradient(90deg, #71717a, #a1a1aa); }
+    .ai-health-fill.lv-red { background: linear-gradient(90deg, #ff453a, #ff6961); }
+    .ai-health-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+    .ai-health-admin-pill {
+      display: none;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: rgba(245, 184, 0, 0.18);
+      border: 1px solid rgba(245, 184, 0, 0.45);
+      color: var(--gold);
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .ai-health-bar.is-admin .ai-health-admin-pill { display: inline-flex; }
+    .fx-tile.ai-locked-dim,
+    .preset-pill.ai-locked-dim {
+      opacity: 0.44;
+    }
+    .admin-quota-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .admin-quota-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .admin-quota-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
   </style>
 </head>
 <body>
@@ -2278,6 +2375,7 @@
         <span style="font-size:16px;font-weight:800;">Hiệu ứng &amp; Khung viền</span>
         <button id="btnCloseFxDrawer" class="btn-secondary">Xong</button>
       </div>
+      <div class="ai-health-slot" data-slot="fx"></div>
       <input id="fxFrameSearch" class="field-input" style="padding:9px 14px;font-size:13px;" placeholder="Tìm 133 khung viền (Shin, Mèo hồng, Tokuda, Nhạc...)" />
       <div id="fxDrawerBody" class="sheet-scroll"></div>
     </div>
@@ -2291,6 +2389,7 @@
         <span style="font-size:16px;font-weight:800;">Chú thích &amp; Nhạc</span>
         <button id="btnCloseCaptionSheet" class="btn-primary" style="width:auto;padding:8px 18px;font-size:13px;">Xong</button>
       </div>
+      <div class="ai-health-slot" data-slot="caption"></div>
       <div style="display:flex;gap:6px;align-items:center;">
         <input id="musicLinkInput" class="field-input" style="flex:1;padding:9px 12px;font-size:13px;" placeholder="Tìm tên bài hát, ca sĩ hoặc dán link..." />
         <button id="btnFetchMusic" class="btn-secondary" style="white-space:nowrap;">Tìm</button>
@@ -2416,8 +2515,24 @@
         <span style="font-size:16px;font-weight:800;">Rửa ảnh AI (Giữ nguyên mặt)</span>
         <button id="btnCloseAiSheet" class="btn-secondary">Đóng</button>
       </div>
+      <div class="ai-health-slot" data-slot="ai"></div>
       <input id="aiCustomPrompt" class="field-input" placeholder="Hoặc tự nhập mô tả hiệu ứng..." />
       <div id="aiPresetList" class="sheet-scroll"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET: ADMIN QUOTA DETAILS (CHỈ HIỆN KHI ĐÃ NHẬP ADMIN_PIN) -->
+  <div id="adminQuotaSheet" class="sheet-backdrop">
+    <div class="sheet-panel" style="max-height:84dvh;">
+      <div class="sheet-handle"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span style="font-size:16px;font-weight:800;">📊 Thông số thật từng API (Admin)</span>
+        <div style="display:flex;gap:6px;">
+          <button id="btnRefreshAdminQuota" class="btn-secondary" style="padding:7px 11px;">↻ Làm mới</button>
+          <button id="btnCloseAdminQuota" class="btn-secondary" style="padding:7px 11px;">Đóng</button>
+        </div>
+      </div>
+      <div id="adminQuotaBody" class="sheet-scroll"></div>
     </div>
   </div>
 
@@ -2648,6 +2763,9 @@
       viewerMoment: null,
       isAdmin: false,
       adminPin: "",
+      aiStatus: null,
+      aiStatusFetchedAt: 0,
+      adminQuotaData: null,
       userFirstName: "",
       userLastName: "",
       activeZodiacId: "Sagittarius",
@@ -2707,6 +2825,226 @@
       const rem = state.isAdmin ? "∞" : `${getRemainingAiQuota()}/${DAILY_AI_LIMIT}`;
       if ($("aiQuotaBadge")) $("aiQuotaBadge").textContent = rem;
       if ($("profAiQuota")) $("profAiQuota").textContent = rem;
+      renderAiHealthBars();
+    }
+
+    function isGlobalAiLocked() {
+      return Boolean(!state.isAdmin && state.aiStatus?.ai?.locked);
+    }
+
+    function renderAiHealthBars() {
+      const slots = document.querySelectorAll(".ai-health-slot");
+      if (!slots.length) return;
+      const st = state.aiStatus || {
+        ai: { level: "gray", pct: 24, locked: false, label: "Đang kiểm tra" },
+        caption: { level: "gray", pct: 24, fallbackOnly: false, label: "Đang kiểm tra" }
+      };
+      const aiLv = ["green", "gray", "red"].includes(st.ai?.level) ? st.ai.level : "gray";
+      const capLv = ["green", "gray", "red"].includes(st.caption?.level) ? st.caption.level : "gray";
+      const aiPct = Math.max(8, Math.min(100, Number(st.ai?.pct || 20)));
+      const capPct = Math.max(8, Math.min(100, Number(st.caption?.pct || 20)));
+      const aiLbl = escapeHtmlSafe(st.ai?.label || "Ổn định");
+      const capLbl = escapeHtmlSafe(st.caption?.label || "Ổn định");
+      const adminCls = state.isAdmin ? "is-admin" : "";
+
+      const html = `
+        <div class="ai-health-bar ${adminCls}" title="${state.isAdmin ? "Bấm xem số liệu thật từng API" : "Trạng thái lượt AI miễn phí hôm nay"}">
+          <div class="ai-health-item">
+            <div class="ai-health-head">
+              <span>✨ Rửa ảnh AI</span>
+              <span class="ai-health-tag lv-${aiLv}">${aiLbl}</span>
+            </div>
+            <div class="ai-health-track"><div class="ai-health-fill lv-${aiLv}" style="width:${aiPct}%;"></div></div>
+          </div>
+          <div class="ai-health-sep"></div>
+          <div class="ai-health-item">
+            <div class="ai-health-head">
+              <span>💬 Caption AI</span>
+              <span class="ai-health-tag lv-${capLv}">${capLbl}</span>
+            </div>
+            <div class="ai-health-track"><div class="ai-health-fill lv-${capLv}" style="width:${capPct}%;"></div></div>
+          </div>
+          <span class="ai-health-admin-pill">🔍 Chi tiết</span>
+        </div>`;
+
+      slots.forEach((slot) => {
+        slot.innerHTML = html;
+        slot.querySelector(".ai-health-bar")?.addEventListener("click", () => {
+          if (state.isAdmin) {
+            openAdminQuotaSheet(false);
+          } else if (st.ai?.locked) {
+            showToast("Lượt Rửa ảnh AI miễn phí hôm nay của web đã hết, hẹn bạn sau 07:00 sáng mai!", 3200);
+          } else {
+            showToast(`Rửa ảnh AI: ${st.ai?.label || "Ổn định"} • Caption AI: ${st.caption?.label || "Ổn định"}`, 2400);
+          }
+        });
+      });
+    }
+
+    let _aiStatusInFlight = null;
+    async function fetchAiStatus(force = false) {
+      if (!force && state.aiStatus && (Date.now() - state.aiStatusFetchedAt < 60000)) {
+        renderAiHealthBars();
+        return state.aiStatus;
+      }
+      if (_aiStatusInFlight) return _aiStatusInFlight;
+      renderAiHealthBars();
+      _aiStatusInFlight = (async () => {
+        try {
+          const res = await fetch(`${WORKER_URL}/ai/status`, {
+            signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined
+          });
+          if (!res.ok) return state.aiStatus;
+          const data = await res.json().catch(() => null);
+          if (data && data.ai && data.caption) {
+            state.aiStatus = data;
+            state.aiStatusFetchedAt = Date.now();
+            renderAiHealthBars();
+            if ($("fxDrawerSheet")?.classList.contains("open")) {
+              renderFxSheet($("fxFrameSearch")?.value || "");
+            }
+            if ($("aiSheet")?.classList.contains("open")) {
+              const lockedNow = isGlobalAiLocked();
+              $("aiPresetList")?.querySelectorAll(".preset-pill").forEach((el) => el.classList.toggle("ai-locked-dim", lockedNow));
+            }
+          }
+          return state.aiStatus;
+        } catch {
+          return state.aiStatus;
+        } finally {
+          _aiStatusInFlight = null;
+        }
+      })();
+      return _aiStatusInFlight;
+    }
+
+    function renderAdminQuotaBar(title, valueText, pct, level, subText = "") {
+      const lv = ["green", "gray", "red"].includes(level) ? level : "gray";
+      const w = Math.max(4, Math.min(100, Math.round(Number(pct || 0))));
+      return `<div class="admin-quota-card">
+        <div class="admin-quota-row">
+          <span>${escapeHtmlSafe(title)}</span>
+          <span class="ai-health-tag lv-${lv}" style="font-size:12px;">${escapeHtmlSafe(valueText)}</span>
+        </div>
+        <div class="ai-health-track" style="height:6px;"><div class="ai-health-fill lv-${lv}" style="width:${w}%;"></div></div>
+        ${subText ? `<div class="admin-quota-sub">${escapeHtmlSafe(subText)}</div>` : ""}
+      </div>`;
+    }
+
+    async function openAdminQuotaSheet(forceRefresh = false) {
+      if (!state.isAdmin || !state.adminPin) return;
+      const body = $("adminQuotaBody");
+      $("adminQuotaSheet").classList.add("open");
+      body.innerHTML = `<div style="text-align:center;color:var(--muted);padding:24px;">Đang kéo số liệu thật từ Cloudflare, Cloudinary &amp; Pollinations...</div>`;
+      try {
+        const token = await ensureValidToken();
+        const res = await fetch(`${WORKER_URL}/admin/quota${forceRefresh ? "?refresh=1" : ""}`, {
+          headers: { "Authorization": `Bearer ${token}`, "X-Admin-Pin": state.adminPin },
+          signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok || !j.ok) throw new Error(j.error || `HTTP ${res.status}`);
+        state.adminQuotaData = j;
+        if (j.ai && j.caption) {
+          state.aiStatus = { ai: j.ai, caption: j.caption, updatedAt: j.updatedAt };
+          state.aiStatusFetchedAt = Date.now();
+          renderAiHealthBars();
+        }
+        const d = j.details || {};
+        const cf = d.cloudflare || {};
+        const cld = d.cloudinary || {};
+        const poll = d.pollinations || {};
+        const gem = d.gemini || {};
+        const lvByPct = (p) => (p >= 80 ? "red" : (p >= 40 ? "gray" : "green"));
+
+        const cards = [];
+        if (cf.configured) {
+          if (cf.workers?.ok) {
+            cards.push(renderAdminQuotaBar(
+              "☁️ Cloudflare Workers (Requests hôm nay)",
+              `${cf.workers.used.toLocaleString("vi-VN")} / ${cf.workers.limit.toLocaleString("vi-VN")} (${cf.workers.pct}%)`,
+              cf.workers.pct, lvByPct(cf.workers.pct),
+              "Reset lúc 07:00 sáng VN (00:00 UTC)"
+            ));
+          } else {
+            cards.push(renderAdminQuotaBar("☁️ Cloudflare Workers", `Lỗi: ${cf.workers?.error || cf.error || "Không đọc được"}`, 0, "gray"));
+          }
+          if (cf.workersAi?.ok) {
+            cards.push(renderAdminQuotaBar(
+              "🤖 Workers AI (Neurons hôm nay)",
+              `${cf.workersAi.used.toLocaleString("vi-VN")} / ${cf.workersAi.limit.toLocaleString("vi-VN")} (${cf.workersAi.pct}%)`,
+              cf.workersAi.pct, lvByPct(cf.workersAi.pct),
+              "Nhánh dự phòng Rửa ảnh AI & Vision"
+            ));
+          } else {
+            cards.push(renderAdminQuotaBar("🤖 Workers AI (Neurons)", `Lỗi: ${cf.workersAi?.error || cf.error || "Không đọc được"}`, 0, "gray"));
+          }
+          if (cf.kvWrites?.ok) {
+            cards.push(renderAdminQuotaBar(
+              "🗄️ Cloudflare KV (Writes / Reads hôm nay)",
+              `Writes: ${cf.kvWrites.used}/${cf.kvWrites.limit} (${cf.kvWrites.pct}%)`,
+              cf.kvWrites.pct, lvByPct(cf.kvWrites.pct),
+              `Reads: ${(cf.kvReads?.used || 0).toLocaleString("vi-VN")} / ${(cf.kvReads?.limit || 100000).toLocaleString("vi-VN")}`
+            ));
+          } else {
+            cards.push(renderAdminQuotaBar("🗄️ Cloudflare KV", `Lỗi: ${cf.kvWrites?.error || cf.error || "Không đọc được"}`, 0, "gray"));
+          }
+        } else {
+          cards.push(renderAdminQuotaBar(
+            "☁️ Cloudflare Analytics (Workers / KV / AI)",
+            "Chưa gắn CF_ACCOUNT_ID / CF_API_TOKEN",
+            0, "gray",
+            "Thêm 2 biến CF_ACCOUNT_ID và CF_API_TOKEN (Secret) trên Cloudflare để hiện số thật."
+          ));
+        }
+
+        if (cld.ok) {
+          cards.push(renderAdminQuotaBar(
+            "🖼️ Cloudinary Credits (Theo tháng)",
+            `${cld.used} / ${cld.limit} credits (${cld.pct}%)`,
+            cld.pct, lvByPct(cld.pct),
+            `Gói: ${cld.plan || "Free"} • Dùng trung gian cho Pollinations Kontext`
+          ));
+        } else {
+          cards.push(renderAdminQuotaBar(
+            "🖼️ Cloudinary Credits",
+            cld.configured ? `Lỗi: ${cld.error || "Không đọc được"}` : "Chưa cấu hình CLOUDINARY_URL",
+            0, "gray"
+          ));
+        }
+
+        if (poll.ok) {
+          const pBal = Number(poll.balance || 0);
+          const pPct = pBal <= 0.1 ? 100 : (pBal <= 1 ? 75 : (pBal <= 5 ? 45 : 15));
+          cards.push(renderAdminQuotaBar(
+            "🌸 Pollinations (Pollen còn lại)",
+            `${pBal} Pollen`,
+            pPct, pBal <= 0.1 ? "red" : (pBal <= 2 ? "gray" : "green"),
+            "Engine chính Rửa ảnh AI (Kontext) & dự phòng Caption"
+          ));
+        } else {
+          cards.push(renderAdminQuotaBar(
+            "🌸 Pollinations Balance",
+            poll.configured ? `Không đọc được (${poll.error || "N/A"})` : "Chưa cấu hình POLLINATIONS_API_KEY",
+            0, "gray"
+          ));
+        }
+
+        const gLv = gem.status === "exhausted" ? "red" : (gem.status === "fallback" ? "gray" : "green");
+        const gPct = gem.status === "exhausted" ? 100 : (gem.status === "fallback" ? 60 : 18);
+        const gLbl = gem.status === "exhausted" ? "Hết lượt (Đang bốc kho)" : (gem.status === "fallback" ? `Fallback: ${gem.activeModel}` : `OK: ${gem.activeModel}`);
+        cards.push(renderAdminQuotaBar(
+          "💬 Gemini API (Caption AI)",
+          gLbl,
+          gPct, gLv,
+          "Google không mở API đếm RPD bằng key; trạng thái cập nhật theo phản hồi thực tế."
+        ));
+
+        const tsStr = j.updatedAt ? new Date(j.updatedAt * 1000).toLocaleTimeString("vi-VN") : "";
+        body.innerHTML = cards.join("") + `<div style="font-size:11px;color:var(--muted);text-align:center;margin-top:4px;">Cập nhật lúc ${escapeHtmlSafe(tsStr)} • Cache 5 phút (bấm Làm mới để kéo ngay)</div>`;
+      } catch (err) {
+        body.innerHTML = `<div style="color:var(--danger);text-align:center;padding:20px;">Không tải được số liệu Admin: ${escapeHtmlSafe(formatErr(err))}</div>`;
+      }
     }
 
     // =========================================================================
@@ -5072,6 +5410,9 @@
     // =========================================================================
     async function runAiEffect(promptText) {
       if (!state.capturedBlob || state.isVideo) return;
+      if (isGlobalAiLocked()) {
+        return showToast("Lượt Rửa ảnh AI miễn phí hôm nay của web đã đến giới hạn, hẹn bạn sau 07:00 sáng mai!", 3600);
+      }
       if (getRemainingAiQuota() <= 0) return showToast("Hết 2 lượt AI hôm nay! Nhập mã quản trị trong Hồ sơ.");
       $("aiSheet").classList.remove("open");
       if ($("btnAiWash")) $("btnAiWash").disabled = true;
@@ -5104,8 +5445,13 @@
           headers: aiHeaders,
           body: JSON.stringify({ imageBase64: dataUrl, effectPrompt: promptText })
         });
-        const json = await res.json();
-        if (!res.ok || !json.imageBase64) throw new Error(json.error || "AI xử lý thất bại");
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.imageBase64) {
+          if (json.code === "AI_GLOBAL_LIMIT") {
+            fetchAiStatus(true);
+          }
+          throw new Error(json.error || "AI xử lý thất bại");
+        }
         const mime = json.mimeType || "image/jpeg";
         const byteStr = atob(json.imageBase64);
         const bytes = new Uint8Array(byteStr.length);
@@ -5605,13 +5951,25 @@
       }
     }
 
+    function getMomentDayIsoVN(item) {
+      if (!item) return "";
+      const recRaw = String(item.streak_recovery_yyyymmdd || item.recovery_yyyymmdd || "").replace(/[^0-9]/g, "");
+      if (recRaw.length === 8) {
+        return `${recRaw.slice(0, 4)}-${recRaw.slice(4, 6)}-${recRaw.slice(6, 8)}`;
+      }
+      let sec = item?.date?._seconds;
+      if (!sec && typeof item?.date === "string") sec = Math.floor(Date.parse(item.date) / 1000);
+      if (!sec && typeof item?.date === "number") sec = item.date > 1e12 ? Math.floor(item.date / 1000) : item.date;
+      if (!sec) return "";
+      return new Date((sec + 7 * 3600) * 1000).toISOString().slice(0, 10);
+    }
+
     function computeStreakFromMoments(moments) {
       if (!moments || !moments.length) return 0;
       const daySet = new Set();
       moments.forEach((m) => {
-        let sec = m?.date?._seconds;
-        if (!sec && typeof m?.date === "string") sec = Math.floor(Date.parse(m.date) / 1000);
-        if (sec) daySet.add(new Date((sec + 7 * 3600) * 1000).toISOString().slice(0, 10));
+        const iso = getMomentDayIsoVN(m);
+        if (iso) daySet.add(iso);
       });
       const nowMs = Date.now() + 7 * 3600 * 1000;
       let cursor = new Date(nowMs);
@@ -5683,8 +6041,8 @@
         let all = [], pageTok = null, streakVal = 0;
         try {
           const stRes = await callRpc("getLatestMomentV2", { excluded_users: [], fetch_streak: true, should_count_missed_moments: false });
-          const stObj = stRes?.result?.streak || stRes?.result?.data?.streak;
-          if (stObj) streakVal = parseInt(stObj.count || stObj.current || stObj.longest || "0", 10) || 0;
+          const stObj = stRes?.result?.data?.streak || stRes?.result?.streak || stRes?.streak;
+          if (stObj) streakVal = parseInt(stObj.count || stObj.current_streak || stObj.current || stObj.streak_count || stObj.longest || "0", 10) || 0;
         } catch {}
 
         if (!streakVal) {
@@ -5866,11 +6224,7 @@
         $("calStreakCount").textContent = String(streakVal);
         if ($("calTodayStreakStatus")) {
           const todayIsoVN = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
-          const postedToday = all.some((it) => {
-            let s = it?.date?._seconds;
-            if (!s && typeof it?.date === "string") s = Math.floor(Date.parse(it.date) / 1000);
-            return s && new Date((s + 7 * 3600) * 1000).toISOString().slice(0, 10) === todayIsoVN;
-          });
+          const postedToday = all.some((it) => getMomentDayIsoVN(it) === todayIsoVN);
           $("calTodayStreakStatus").innerHTML = postedToday
             ? `<span style="color:#4ade80;">✅ Đã giữ chuỗi hôm nay (${todayIsoVN.slice(8,10)}/${todayIsoVN.slice(5,7)})</span>`
             : `<span style="color:#fbbf24;">⚠️ Hôm nay (${todayIsoVN.slice(8,10)}/${todayIsoVN.slice(5,7)}) bạn chưa đăng bài giữ chuỗi</span>`;
@@ -5886,12 +6240,13 @@
       $("calMonthTitle").textContent = `tháng ${m} ${y}`;
       const byDay = {};
       state.calMoments.forEach((item) => {
-        const sec = item?.date?._seconds;
-        if (!sec) return;
-        const dt = new Date((sec + 7 * 3600) * 1000);
-        if (dt.getUTCFullYear() === y && dt.getUTCMonth() + 1 === m) {
-          const d = dt.getUTCDate();
-          (byDay[d] = byDay[d] || []).push(item);
+        const iso = getMomentDayIsoVN(item);
+        if (!iso) return;
+        const iy = parseInt(iso.slice(0, 4), 10);
+        const im = parseInt(iso.slice(5, 7), 10);
+        const id = parseInt(iso.slice(8, 10), 10);
+        if (iy === y && im === m && id >= 1 && id <= 31) {
+          (byDay[id] = byDay[id] || []).push(item);
         }
       });
       const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
@@ -6573,7 +6928,8 @@
           sh += `<div class="fx-section-title">🎞️ Tone màu &amp; Bộ lọc (${fMatches.length})</div><div class="fx-hscroll">${fMatches.map((f) => `<div class="fx-tile ${state.activeFilter === f.id ? "active" : ""}" data-fid="${f.id}"><div class="fx-thumb">${f.icon}</div><span>${f.name}</span></div>`).join("")}</div>`;
         }
         if (aMatches.length) {
-          sh += `<div class="fx-section-title">🤖 AI &amp; Nghề Nghiệp (${aMatches.length})</div><div class="fx-hscroll">${aMatches.map((a) => `<div class="fx-tile ${state.pendingAiStyle?.id === a.id ? "active" : ""}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`).join("")}</div>`;
+          const dimCls = isGlobalAiLocked() ? "ai-locked-dim" : "";
+          sh += `<div class="fx-section-title">🤖 AI &amp; Nghề Nghiệp (${aMatches.length})</div><div class="fx-hscroll">${aMatches.map((a) => `<div class="fx-tile ${dimCls} ${state.pendingAiStyle?.id === a.id ? "active" : ""}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`).join("")}</div>`;
         }
         sh += `<div class="fx-section-title">🖼️ Khung viền (${matches.length})</div>
           <div class="frame-grid">${matches.slice(0, 80).map(renderFrameTileHtml).join("")}</div>`;
@@ -6627,7 +6983,8 @@
                 <div class="fx-hscroll">
                   ${hotAi.map((a) => {
                     const act = state.pendingAiStyle?.id === a.id ? "active" : "";
-                    return `<div class="fx-tile ${act}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`;
+                    const dimCls = isGlobalAiLocked() ? "ai-locked-dim" : "";
+                    return `<div class="fx-tile ${dimCls} ${act}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`;
                   }).join("")}
                 </div>
               </div>`;
@@ -6665,7 +7022,8 @@
                 <div class="fx-hscroll">
                   ${alist.map((a) => {
                     const act = state.pendingAiStyle?.id === a.id ? "active" : "";
-                    return `<div class="fx-tile ${act}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`;
+                    const dimCls = isGlobalAiLocked() ? "ai-locked-dim" : "";
+                    return `<div class="fx-tile ${dimCls} ${act}" data-ai-id="${a.id}"><div class="fx-thumb">${a.icon}</div><span>${a.name}</span></div>`;
                   }).join("")}
                 </div>
               </div>`;
@@ -6744,6 +7102,10 @@
 
       body.querySelectorAll("[data-ai-id]").forEach((el) => {
         el.addEventListener("click", () => {
+          if (isGlobalAiLocked()) {
+            showToast("Lượt Rửa ảnh AI miễn phí hôm nay của web đã đến giới hạn, hẹn bạn sau 07:00 sáng mai!", 3600);
+            return;
+          }
           const item = AI_STYLES.find((x) => x.id === el.dataset.aiId);
           if (!item) return;
           if ($("sendStage").classList.contains("active")) {
@@ -6907,8 +7269,8 @@
     async function fetchRealStreak() {
       try {
         const stRes = await callRpc("getLatestMomentV2", { excluded_users: [], fetch_streak: true, should_count_missed_moments: false });
-        const stObj = stRes?.result?.streak || stRes?.result?.data?.streak;
-        const cnt = parseInt(stObj?.count || stObj?.current || "0", 10) || 0;
+        const stObj = stRes?.result?.data?.streak || stRes?.result?.streak || stRes?.streak;
+        const cnt = parseInt(stObj?.count || stObj?.current_streak || stObj?.current || stObj?.streak_count || "0", 10) || 0;
         if (cnt > 0) state.realStreak = cnt;
         return state.realStreak || state.calStreak || cnt || 1;
       } catch {
@@ -8540,6 +8902,7 @@
       $("btnOpenFxDrawer").addEventListener("click", () => {
         renderFxSheet($("fxFrameSearch").value);
         $("fxDrawerSheet").classList.add("open");
+        fetchAiStatus(false);
       });
       $("fxFrameSearch").addEventListener("input", (e) => renderFxSheet(e.target.value));
       $("btnCloseFxDrawer").addEventListener("click", () => $("fxDrawerSheet").classList.remove("open"));
@@ -8651,6 +9014,7 @@
       $("btnOpenCaptionSheet").addEventListener("click", () => {
         renderCaptionPresets("");
         $("captionSheet").classList.add("open");
+        fetchAiStatus(false);
       });
       $("btnCloseCaptionSheet").addEventListener("click", () => {
         updateCaptionPillUI();
@@ -8665,12 +9029,17 @@
       });
 
       $("btnAiWash").addEventListener("click", () => {
+        if (isGlobalAiLocked()) {
+          showToast("Lượt Rửa ảnh AI miễn phí hôm nay của web đã đến giới hạn, hẹn bạn sau 07:00 sáng mai!", 3600);
+          return;
+        }
         if (getRemainingAiQuota() <= 0) {
           showToast("Hết 2 lượt AI hôm nay! Vào Hồ sơ (góc trên phải) nhập mã quản trị để mở khóa.", 3600);
           return;
         }
+        const dimCls = isGlobalAiLocked() ? "ai-locked-dim" : "";
         $("aiPresetList").innerHTML = `<div class="cap-pills-wrap">` + AI_STYLES.map((st, idx) =>
-          `<button class="preset-pill" data-aidx="${idx}" style="background:rgba(255,255,255,0.09);color:#fff;">${st.icon} ${st.name}</button>`
+          `<button class="preset-pill ${dimCls}" data-aidx="${idx}" style="background:rgba(255,255,255,0.09);color:#fff;">${st.icon} ${st.name}</button>`
         ).join("") + `</div><button id="btnRunCustomAi" class="btn-primary" style="margin-top:10px;">Chạy mô tả tự nhập ở trên</button>`;
         $("aiPresetList").querySelectorAll("[data-aidx]").forEach((b) => {
           b.addEventListener("click", () => runAiEffect(AI_STYLES[parseInt(b.dataset.aidx, 10)].prompt));
@@ -8681,8 +9050,11 @@
           runAiEffect(p);
         });
         $("aiSheet").classList.add("open");
+        fetchAiStatus(false);
       });
       $("btnCloseAiSheet").addEventListener("click", () => $("aiSheet").classList.remove("open"));
+      $("btnCloseAdminQuota")?.addEventListener("click", () => $("adminQuotaSheet").classList.remove("open"));
+      $("btnRefreshAdminQuota")?.addEventListener("click", () => openAdminQuotaSheet(true));
 
       $("btnReloadGrid").addEventListener("click", () => loadGridPage(true));
       $("btnLoadMoreGrid").addEventListener("click", () => loadGridPage(false));
@@ -8819,6 +9191,7 @@
             state.isAdmin = true;
             state.adminPin = pin;
             updateQuotaBadges();
+            fetchAiStatus(true);
             $("adminStatusLabel").textContent = "Đã mở khóa Admin phía máy chủ: Không giới hạn lượt AI!";
             $("adminStatusLabel").style.color = "var(--ok)";
             showToast("Mở khóa Admin thành công!");
@@ -8905,6 +9278,11 @@
         state.rememberSession = false;
         state.isAdmin = false;
         state.adminPin = "";
+        state.aiStatus = null;
+        state.aiStatusFetchedAt = 0;
+        state.adminQuotaData = null;
+        $("adminQuotaSheet")?.classList.remove("open");
+        if ($("adminQuotaBody")) $("adminQuotaBody").innerHTML = "";
         state.friends = [];
         state.friendMap = {};
         state.gridMoments = [];
