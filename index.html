@@ -6670,7 +6670,7 @@
       renderInlineCamCarousel();
     }
 
-    function detectFrameCutoutSlots(frameCanvas) {
+    function detectFrameCutoutSlots(frameCanvas, expectedCount = 0) {
       const ds = 180;
       const tmp = document.createElement("canvas");
       tmp.width = ds; tmp.height = ds;
@@ -6732,10 +6732,23 @@
               y: Math.max(0, Math.round(minY * scale) - pad),
               w: Math.min(1080, Math.round((maxX - minX + 1) * scale) + pad * 2),
               h: Math.min(1080, Math.round((maxY - minY + 1) * scale) + pad * 2),
+              area,
+              touchesEdge: minX === 0 || minY === 0 || maxX === ds - 1 || maxY === ds - 1,
               maskCanvas
             });
           }
         }
+      }
+      if (expectedCount === 4 && boxes.length > 4) {
+        const inner = boxes.filter((b) => !b.touchesEdge);
+        const pool = inner.length >= 4 ? inner : boxes;
+        pool.sort((a, b) => b.area - a.area);
+        const top4 = pool.slice(0, 4);
+        top4.sort((a, b) => {
+          const cyA = a.y + a.h / 2, cyB = b.y + b.h / 2;
+          return Math.abs(cyA - cyB) > 110 ? cyA - cyB : a.x - b.x;
+        });
+        return top4;
       }
       boxes.sort((a, b) => (Math.abs(a.y - b.y) > 90 ? a.y - b.y : a.x - b.x));
       return boxes.slice(0, 6);
@@ -6837,7 +6850,8 @@
         const processed = await processFrameTransparency(fr.url);
         if (state.activeFrame?.id !== fr.id) return;
         state.activeFrameCanvas = processed;
-        state.activeFrameSlots = detectFrameCutoutSlots(processed);
+        const is4SlotFrame = fr.slotCat === "Khung ghép 4 ảnh" || /2×2|2x2|4 ô|4 slot/i.test(fr.name || "");
+        state.activeFrameSlots = detectFrameCutoutSlots(processed, is4SlotFrame ? 4 : 0);
         const shotCnt = inferFrameShotCount(fr, state.activeFrameSlots);
         state.boothMode = shotCnt >= 2;
         if (state.boothMode && state.dualCamMode) {
