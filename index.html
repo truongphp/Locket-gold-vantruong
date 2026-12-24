@@ -8524,12 +8524,12 @@
         setFriendsSheetTab("frTabSearch");
       });
       $("btnSearchUser").addEventListener("click", async () => {
-        const q = $("frSearchInput").value.trim().replace(/^@/, "");
+        const q = $("frSearchInput").value.trim().replace(/^@+/, "").toLowerCase();
         if (!q) return showToast("Nhập username trước nhé!");
         const out = $("frSearchResult");
         out.innerHTML = `<div style="color:var(--muted);font-size:13px;">Đang tìm @${escapeHtmlSafe(q)}...</div>`;
         try {
-          const res = await callRpc("getUserByUsername", { username: q }).catch(() => callRpc("fetchUserV2", { username: q }));
+          const res = await callRpc("getUserByUsername", { username: q });
           const u = res?.result?.data || res?.result || {};
           const uid = u.uid || u.user_uid || "";
           if (!uid) {
@@ -8563,7 +8563,12 @@
             }
           });
         } catch (err) {
-          out.innerHTML = `<div style="color:var(--danger);font-size:13px;">Không tìm được: ${escapeHtmlSafe(formatErr(err))}</div>`;
+          const msg = formatErr(err);
+          if (/not.?found|does not exist/i.test(msg)) {
+            out.innerHTML = `<div style="color:var(--muted);font-size:13px;">Không tìm thấy người dùng @${escapeHtmlSafe(q)}</div>`;
+          } else {
+            out.innerHTML = `<div style="color:var(--danger);font-size:13px;">Không tìm được: ${escapeHtmlSafe(msg)}</div>`;
+          }
         }
       });
 
