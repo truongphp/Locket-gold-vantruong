@@ -1904,7 +1904,117 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
     }
-  </style>
+  
+    /* === V2 LIQUID GLASS & TACTILE SKIN (LAYOUT UNCHANGED) === */
+    :root {
+      --font-ui: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --lg-rim: inset 0 0.5px 0 rgba(255, 255, 255, 0.28), inset 0 -0.5px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    body {
+      font-family: var(--font-ui) !important;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ultra-clear native iOS Liquid Glass pills (Top bar) */
+    .pill-center,
+    .avatar-btn {
+      background: rgba(255, 255, 255, 0.05) !important;
+      border: 0.5px solid rgba(255, 255, 255, 0.16) !important;
+      backdrop-filter: blur(28px) saturate(195%) !important;
+      -webkit-backdrop-filter: blur(28px) saturate(195%) !important;
+      box-shadow: var(--lg-rim), 0 6px 18px rgba(0, 0, 0, 0.22) !important;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s !important;
+    }
+    .pill-center:active,
+    .avatar-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Bottom Floating Dock — ultra-clear Liquid Glass (layout & 4 tabs untouched) */
+    .bottom-dock {
+      background: rgba(255, 255, 255, 0.045) !important;
+      border: 0.5px solid rgba(255, 255, 255, 0.16) !important;
+      backdrop-filter: blur(32px) saturate(200%) !important;
+      -webkit-backdrop-filter: blur(32px) saturate(200%) !important;
+      box-shadow:
+        inset 0 0.5px 0 rgba(255, 255, 255, 0.28),
+        inset 0 -0.5px 0 rgba(255, 255, 255, 0.05),
+        0 10px 30px rgba(0, 0, 0, 0.36) !important;
+    }
+    .dock-btn {
+      color: rgba(255, 255, 255, 0.56) !important;
+      background: transparent !important;
+      border: 0.5px solid transparent !important;
+      box-shadow: none !important;
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s, color 0.2s !important;
+    }
+    .dock-btn.active {
+      color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.11) !important;
+      border: 0.5px solid rgba(255, 255, 255, 0.19) !important;
+      box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28) !important;
+    }
+    .dock-btn:active {
+      transform: scale(0.90) !important;
+    }
+
+    /* Glass on image — Camera corner controls (shutter button NOT touched) */
+    .cam-corner-icon,
+    .cam-pill-mini {
+      background: rgba(255, 255, 255, 0.09) !important;
+      border: 0.5px solid rgba(255, 255, 255, 0.22) !important;
+      backdrop-filter: blur(20px) saturate(175%) !important;
+      -webkit-backdrop-filter: blur(20px) saturate(175%) !important;
+      box-shadow: var(--lg-rim), 0 6px 16px rgba(0, 0, 0, 0.24) !important;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s !important;
+    }
+    .cam-corner-icon:active,
+    .cam-pill-mini:active {
+      transform: scale(0.90) !important;
+    }
+    .cam-pill-mini.on {
+      background: rgba(255, 255, 255, 0.88) !important;
+      color: #111114 !important;
+      border-color: rgba(255, 255, 255, 0.95) !important;
+    }
+
+    /* Frosted Sheets — clean Tahoe-style translucency & specular top rim */
+    .sheet-panel {
+      background: rgba(20, 20, 25, 0.86) !important;
+      border-top: 0.5px solid rgba(255, 255, 255, 0.22) !important;
+      backdrop-filter: blur(32px) saturate(190%) !important;
+      -webkit-backdrop-filter: blur(32px) saturate(190%) !important;
+      box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.22), 0 -18px 46px rgba(0, 0, 0, 0.52) !important;
+    }
+
+    /* Duolingo-style matte tactile press on primary action buttons */
+    .btn-primary {
+      font-family: var(--font-ui) !important;
+      font-weight: 800 !important;
+      border: none !important;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.34), inset 0 0.5px 0 rgba(255, 255, 255, 0.26) !important;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s !important;
+    }
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(2px) !important;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.34) !important;
+    }
+
+    /* Crisp matte rounded Caption pills (zero plastic sheen) */
+    .preset-pill {
+      font-family: var(--font-ui) !important;
+      font-weight: 700 !important;
+      border: 0.5px solid rgba(255, 255, 255, 0.16) !important;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28), inset 0 0.5px 0 rgba(255, 255, 255, 0.20) !important;
+      transition: transform 0.08s ease, box-shadow 0.08s ease !important;
+    }
+    .preset-pill:active {
+      transform: translateY(1.5px) !important;
+      box-shadow: 0 0.5px 0 rgba(0, 0, 0, 0.28) !important;
+    }
+  
+</style>
 </head>
 <body>
   <div id="splashScreen" class="splash-screen">
