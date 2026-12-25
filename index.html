@@ -2014,6 +2014,91 @@
       box-shadow: 0 0.5px 0 rgba(0, 0, 0, 0.28) !important;
     }
   
+
+    /* === DEMO V2 CARDS, THEME CAROUSEL & CALENDAR === */
+    .card-box {
+      background: rgba(19, 19, 24, 0.76) !important;
+      border: 0.5px solid rgba(255, 255, 255, 0.10) !important;
+      border-radius: 22px !important;
+      backdrop-filter: blur(26px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
+      box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.16), 0 12px 28px rgba(0, 0, 0, 0.28) !important;
+    }
+
+    .theme-carousel-v2 {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 2px 2px 6px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .theme-carousel-v2::-webkit-scrollbar { display: none; }
+    .theme-card-v2 {
+      flex: 0 0 98px;
+      height: 140px;
+      border-radius: 20px;
+      padding: 10px 8px;
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s;
+    }
+    .theme-card-v2:active { transform: scale(0.94); }
+    .theme-card-v2.active { border-color: #ffffff; box-shadow: 0 0 0 1px rgba(255,255,255,0.28); }
+    .mini-view-v2 {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 0.5px solid rgba(255, 255, 255, 0.18);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+    }
+    .mini-shutter-v2 {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 2.5px solid #fff;
+      padding: 2px;
+    }
+    .mini-shutter-v2::after {
+      content: "";
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: #fff;
+    }
+    .theme-name-v2 {
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.94);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* Calendar Glass Pill & crisp moment cells */
+    .cal-stats-pill {
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.18) 0%, rgba(255, 255, 255, 0.06) 55%, rgba(245, 184, 0, 0.14) 100%) !important;
+      border: 0.5px solid rgba(255, 255, 255, 0.20) !important;
+      backdrop-filter: blur(24px) saturate(175%) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(175%) !important;
+      box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.26), 0 8px 22px rgba(0, 0, 0, 0.26) !important;
+    }
+    .cal-cell:has(img) {
+      border: 1.5px solid var(--gold) !important;
+      border-radius: 11px !important;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28) !important;
+    }
+
 </style>
 </head>
 <body>
@@ -6434,14 +6519,14 @@
     }
 
     const CAMERA_THEMES = [
-      { id: "gray", name: "Xám Cơ Bản", icon: "🩶", meta: "#242428", bg: "linear-gradient(180deg, #2b2b30 0%, #1c1c20 55%, #121215 100%)", tint: "rgba(48, 48, 54, 0.62)", gold: "#FFD60A", border: "rgba(255,255,255,0.18)", stickers: [] },
-      { id: "pink", name: "Hồng Cơ Bản", icon: "🩷", meta: "#783550", bg: "linear-gradient(180deg, #8a3f5d 0%, #632b42 55%, #421b2b 100%)", tint: "rgba(138, 63, 93, 0.52)", gold: "#FFB3C6", border: "rgba(255,179,198,0.45)", stickers: [] },
-      { id: "gold", name: "Đen Vàng", icon: "🖤", meta: "#12100c", bg: "linear-gradient(180deg, #1f1b13 0%, #0f0e0c 55%, #070706 100%)", tint: "rgba(28, 26, 22, 0.68)", gold: "#FFD60A", border: "rgba(255,214,10,0.28)", stickers: [] },
-      { id: "strawberry", name: "Hồng Dâu Sữa", icon: "🍓", meta: "#78304d", bg: "linear-gradient(180deg, #873656 0%, #5e233b 55%, #3d1425 100%)", tint: "rgba(135, 54, 86, 0.52)", gold: "#FF9EBB", border: "rgba(255,158,187,0.48)", stickers: ["🍓","🎀","🍰","🌷","🧁","🩷"] },
-      { id: "matcha", name: "Xanh Bơ Matcha", icon: "🍵", meta: "#284d31", bg: "linear-gradient(180deg, #32613d 0%, #22422a 55%, #162b1b 100%)", tint: "rgba(50, 97, 61, 0.52)", gold: "#A7E87A", border: "rgba(167,232,122,0.45)", stickers: ["🍵","🥑","🌿","🫧","🍀","🍡"] },
-      { id: "taro", name: "Tím Khoai Môn", icon: "🍠", meta: "#442c6b", bg: "linear-gradient(180deg, #563885 0%, #3b265c 55%, #26173d 100%)", tint: "rgba(86, 56, 133, 0.52)", gold: "#D0B3FF", border: "rgba(208,179,255,0.45)", stickers: ["🌙","✨","🪻","🦋","🍇","🔮"] },
-      { id: "sky", name: "Xanh Trời Mây", icon: "☁️", meta: "#1f4873", bg: "linear-gradient(180deg, #275a8f 0%, #1b3f66 55%, #122945 100%)", tint: "rgba(39, 90, 143, 0.52)", gold: "#85CEFF", border: "rgba(133,206,255,0.45)", stickers: ["☁️","🌤️","🕊️","🌈","🫧","💙"] },
-      { id: "shin", name: "Shin & Bạch Tuyết", icon: "🖍️", meta: "#57401a", bg: "linear-gradient(180deg, #6b5022 0%, #4a3615 55%, #30220c 100%)", tint: "rgba(107, 80, 34, 0.54)", gold: "#FFD60A", border: "rgba(255,214,10,0.48)", stickers: ["👦","🐶","🖍️","🍪","⭐","💛"] }
+      { id: "gray", name: "Xám Đêm", icon: "🩶", meta: "#0c0c0f", bg: "linear-gradient(180deg, #1b1b20 0%, #0d0d10 52%, #151519 100%)", tint: "rgba(255, 255, 255, 0.05)", gold: "#f5b800", border: "rgba(255,255,255,0.16)", stickers: [] },
+      { id: "pink", name: "Hồng Phấn", icon: "🩷", meta: "#0e070b", bg: "linear-gradient(180deg, #2b1020 0%, #14080f 48%, #26101c 100%)", tint: "rgba(255, 143, 184, 0.08)", gold: "#ff8fb8", border: "rgba(255,143,184,0.28)", stickers: [] },
+      { id: "gold", name: "Obsidian Gold", icon: "🖤", meta: "#070709", bg: "linear-gradient(180deg, #0b0b0e 0%, #070709 62%, #17130a 100%)", tint: "rgba(245, 184, 0, 0.06)", gold: "#f5b800", border: "rgba(245,184,0,0.26)", stickers: [] },
+      { id: "strawberry", name: "Dâu Sữa", icon: "🍓", meta: "#12070c", bg: "linear-gradient(180deg, #331022 0%, #15070e 52%, #2c0f1e 100%)", tint: "rgba(255, 143, 184, 0.09)", gold: "#ff9ebb", border: "rgba(255,158,187,0.30)", stickers: ["🍓","🎀","🍰","🌷","🧁","🩷"] },
+      { id: "matcha", name: "Matcha", icon: "🍵", meta: "#070e09", bg: "linear-gradient(180deg, #132916 0%, #08120a 50%, #122414 100%)", tint: "rgba(155, 224, 122, 0.08)", gold: "#9be07a", border: "rgba(155,224,122,0.28)", stickers: ["🍵","🥑","🌿","🫧","🍀","🍡"] },
+      { id: "taro", name: "Twilight", icon: "🌙", meta: "#090713", bg: "linear-gradient(180deg, #1f1440 0%, #0c081a 52%, #1d1238 100%)", tint: "rgba(196, 181, 253, 0.08)", gold: "#c4b5fd", border: "rgba(196,181,253,0.28)", stickers: ["🌙","✨","🪻","🦋","🍇","🔮"] },
+      { id: "sky", name: "Đại Dương", icon: "🌊", meta: "#060c14", bg: "linear-gradient(180deg, #0b243b 0%, #06101b 50%, #0b2036 100%)", tint: "rgba(92, 200, 255, 0.08)", gold: "#5cc8ff", border: "rgba(92,200,255,0.28)", stickers: ["☁️","🌤️","🕊️","🌈","🫧","💙"] },
+      { id: "shin", name: "Shin Gold", icon: "🖍️", meta: "#0e0b05", bg: "linear-gradient(180deg, #2b210b 0%, #110d05 52%, #241b09 100%)", tint: "rgba(255, 214, 10, 0.08)", gold: "#ffd60a", border: "rgba(255,214,10,0.30)", stickers: ["👦","🐶","🖍️","🍪","⭐","💛"] }
     ];
 
     function applyCameraTheme(themeId) {
@@ -6475,13 +6560,15 @@
       if (!grid) return;
       let cur = "gold";
       try { cur = localStorage.getItem("locket_share_theme") || "gold"; } catch {}
+      grid.className = "theme-carousel-v2";
       grid.innerHTML = CAMERA_THEMES.map((t) => `
-        <button class="theme-card-btn ${cur === t.id ? "active" : ""}" data-tid="${t.id}">
-          <span style="font-size:18px;">${t.icon}</span>
-          <span>${t.name}</span>
+        <button class="theme-card-v2 ${cur === t.id ? "active" : ""}" data-tid="${t.id}" style="background:${t.bg};">
+          <div class="mini-view-v2"><span>${t.icon}</span></div>
+          <div class="mini-shutter-v2" style="border-color:${t.gold};"></div>
+          <span class="theme-name-v2">${t.name}</span>
         </button>
       `).join("");
-      grid.querySelectorAll(".theme-card-btn").forEach((b) => {
+      grid.querySelectorAll(".theme-card-v2").forEach((b) => {
         b.addEventListener("click", () => {
           applyCameraTheme(b.dataset.tid);
           showToast(`Đã đổi chủ đề: ${CAMERA_THEMES.find((x) => x.id === b.dataset.tid)?.name || ""}`);
